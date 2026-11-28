@@ -6,10 +6,17 @@
 <meta name="shopify-api-key" content="2c938254915d7ab5ac0d912c6ba8b5cb">
 <script src="https://cdn.shopify.com/shopifycloud/app-bridge.js"></script>
 <title>DASHBOARD</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=Inter:wght@450;550;650&display=swap" rel="stylesheet">
 <style>
   :root{--bg:#f1f1f1;--card:#fff;--ink:#303030;--mute:#616161;--line:#ebebeb;--ok:#29845a;--bad:#c70a24;--warn:#b28400;--btn:#303030}
   *{box-sizing:border-box}
-  body{margin:0;background:var(--bg);color:var(--ink);font:13px/20px -apple-system,BlinkMacSystemFont,"San Francisco","Segoe UI",Roboto,"Helvetica Neue",sans-serif}
+  body{margin:0;background:var(--bg);color:var(--ink);font:450 13px/20px Inter,-apple-system,BlinkMacSystemFont,"San Francisco","Segoe UI",Roboto,"Helvetica Neue",sans-serif;-webkit-font-smoothing:antialiased;font-feature-settings:"calt" 0}
+  .vrow{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:8px}
+  .vrow .v{margin-top:0}
+  .trend{display:inline-flex;align-items:center;gap:2px;font-size:12px;font-weight:550;padding:2px 6px;border-radius:8px;white-space:nowrap}
+  .trend.up{background:#cdfee1;color:#0c5132}
+  .trend.down{background:#fedad9;color:#8e0b21}
+  .trend.flat{background:#ebebeb;color:#616161}
   .page{max-width:1200px;margin:0 auto;padding:20px 16px 40px}
   .head{display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between;margin-bottom:16px}
   h1{margin:0;font-size:20px;line-height:24px;font-weight:650}
@@ -174,15 +181,23 @@ function prodCell(tr, nome, img, aviso) {
 }
 const sinal = (v) => v > 0 ? 'pos' : (v < 0 ? 'neg' : '');
 
-function desenhar() {
+const addDias = (d, n) => new Date(Date.parse(d + 'T12:00:00Z') + n * 864e5).toISOString().slice(0, 10);
+const fimMes = (a, m) => new Date(Date.UTC(Number(a), Number(m), 0)).toISOString().slice(0, 10);
+
+function periodo() {
   const per = $('periodo').value, ano = $('ano').value, mm = $('mes').value;
-  $('mes').hidden = per !== 'mes'; $('ano').hidden = per !== 'mes' && per !== 'ano';
-  let ini, fim, rotulo;
-  if (per === 'hoje') { ini = fim = hoje(); rotulo = 'Hoje'; }
-  else if (per === 'ontem') { ini = fim = diasAtras(1); rotulo = 'Ontem'; }
-  else if (per === 'ano') { ini = ano + '-01-01'; fim = ano + '-12-31'; rotulo = 'Em ' + ano; }
-  else if (per === 'mes') { ini = ano + '-' + mm + '-01'; fim = ano + '-' + mm + '-31'; rotulo = 'Em ' + NOMES[Number(mm) - 1] + '/' + ano; }
-  else { const n = Number(per); ini = diasAtras(n - 1); fim = hoje(); rotulo = 'Nos últimos ' + n + ' dias'; }
+  if (per === 'hoje') { const d = hoje(); return {ini: d, fim: d, rotulo: 'Hoje', pini: addDias(d, -1), pfim: addDias(d, -1), prot: 'ontem'}; }
+  if (per === 'ontem') { const d = diasAtras(1); return {ini: d, fim: d, rotulo: 'Ontem', pini: addDias(d, -1), pfim: addDias(d, -1), prot: 'anteontem'}; }
+  if (per === 'ano') { const pa = String(Number(ano) - 1); return {ini: ano + '-01-01', fim: ano + '-12-31', rotulo: 'Em ' + ano, pini: pa + '-01-01', pfim: pa + '-12-31', prot: pa}; }
+  if (per === 'mes') {
+    const m = Number(mm), pa = m === 1 ? String(Number(ano) - 1) : ano, pm = String(m === 1 ? 12 : m - 1).padStart(2, '0');
+    return {ini: ano + '-' + mm + '-01', fim: fimMes(ano, mm), rotulo: 'Em ' + NOMES[m - 1] + '/' + ano, pini: pa + '-' + pm + '-01', pfim: fimMes(pa, pm), prot: NOMES[Number(pm) - 1] + '/' + pa};
+  }
+  const n = Number(per), ini = diasAtras(n - 1);
+  return {ini, fim: hoje(), rotulo: 'Nos últimos ' + n + ' dias', pini: addDias(ini, -n), pfim: addDias(ini, -1), prot: n + ' dias anteriores'};
+}
+
+function calcular(ini, fim) {
   const doMes = LINHAS.filter((r) => r.dia >= ini && r.dia <= fim);
   const P = {}, L = {};
   const pedidos = new Set();
@@ -210,37 +225,64 @@ function desenhar() {
   }
   const rows = Object.values(P).map((p) => { p.lb = p.fat - p.frete - p.cmv; p.ll = p.lb - p.tmp - p.tsh - p.imp; return p; }).sort((a, b) => b.fat - a.fat);
   const T = rows.reduce((t, p) => { for (const k of ['un','fat','desc','frete','tmp','tsh','imp','cmv','lb','ll']) t[k] += p[k]; return t; }, {un:0,fat:0,desc:0,frete:0,tmp:0,tsh:0,imp:0,cmv:0,lb:0,ll:0});
+  T.mcp = T.fat ? T.lb / T.fat : null; T.mlp = T.fat ? T.ll / T.fat : null;
   const perdas = Object.values(L);
   const S = perdas.reduce((t, q) => { for (const k of ['cu','cv','du','dv','ru','rv']) t[k] += q[k]; return t; }, {cu:0,cv:0,du:0,dv:0,ru:0,rv:0});
+  return {rows, T, perdas, S, pedidos};
+}
+
+function tendencia(atual, anterior, modo, bomSubir, prot) {
+  if (atual === null || anterior === null || !isFinite(atual) || !isFinite(anterior)) return null;
+  let txt, delta;
+  if (modo === 'pp') { delta = (atual - anterior) * 100; txt = (Math.abs(delta)).toFixed(1).replace('.', ',') + ' p.p.'; }
+  else { if (!anterior) return atual ? {seta: '▲', txt: 'novo', cls: bomSubir ? 'up' : 'down', prot} : null; delta = (atual - anterior) / Math.abs(anterior) * 100; txt = Math.abs(delta).toFixed(1).replace('.', ',') + '%'; }
+  if (Math.abs(delta) < 0.05) return {seta: '■', txt: '0%', cls: 'flat', prot};
+  const subiu = delta > 0;
+  return {seta: subiu ? '▲' : '▼', txt, cls: subiu === bomSubir ? 'up' : 'down', prot};
+}
+
+function desenhar() {
+  const per = $('periodo').value;
+  $('mes').hidden = per !== 'mes'; $('ano').hidden = per !== 'mes' && per !== 'ano';
+  const pr = periodo(), rotulo = pr.rotulo;
+  const {rows, T, perdas, S, pedidos} = calcular(pr.ini, pr.fim);
+  const A = calcular(pr.pini, pr.pfim);
+  const TA = A.T, SA = A.S;
+  const tr_ = (k, modo, bom) => tendencia(T[k], TA[k], modo || 'rel', bom !== false, pr.prot);
+  const ts_ = (k) => tendencia(S[k], SA[k], 'rel', false, pr.prot);
   const top = perdas.slice().sort((a, b) => (b.du + b.cu) - (a.du + a.cu))[0];
   const semCusto = rows.filter((p) => p.semCusto).length;
 
   $('lead').textContent = `${rotulo}, a loja faturou ${brl(T.fat)} em ${pedidos.size} pedido(s), com lucro líquido de ${brl(T.ll)} e margem líquida de ${pct(T.ll / T.fat)}.`;
 
   const k = [
-    ['Faturamento', brl(T.fat), 'produtos + frete − reembolsos'],
-    ['Unidades vendidas', T.un.toLocaleString('pt-BR'), rows.length + ' produto(s)'],
-    ['Frete', brl(T.frete), 'repassado aos Correios'],
-    ['Taxa Mercado Pago', brl(T.tmp), 'cartão 3,98% · Pix 0,99%'],
-    ['Taxa Shopify', brl(T.tsh), '2% por venda (plano Basic)'],
-    ['Imposto (Simples)', brl(T.imp), (IMPOSTO * 100).toFixed(2).replace('.', ',').replace(/,00$/, '') + '% do faturamento · altere no campo Imposto'],
-    ['CMV total', brl(T.cmv), pct(T.cmv / T.fat) + ' do faturamento' + (semCusto ? ` · ${semCusto} produto(s) sem custo` : ''), semCusto ? 'warn' : ''],
-    ['Lucro bruto', brl(T.lb), 'faturamento − frete − CMV', '', sinal(T.lb)],
-    ['Margem de contribuição', pct(T.lb / T.fat), 'lucro bruto ÷ faturamento', '', sinal(T.lb)],
-    ['Lucro líquido', brl(T.ll), 'o que sobra depois de CMV, frete, taxas e imposto', '', sinal(T.ll)],
-    ['Margem líquida', pct(T.ll / T.fat), 'lucro líquido ÷ faturamento', '', sinal(T.ll)],
-    ['Cancelamentos', brl(S.cv), S.cu + ' unidade(s)'],
-    ['Devoluções', brl(S.dv), S.du + ' unidade(s)'],
-    ['Reembolsos', brl(S.rv), S.ru + ' unidade(s) · sem o produto voltar'],
+    ['Faturamento', brl(T.fat), 'produtos + frete − reembolsos', '', '', tr_('fat')],
+    ['Unidades vendidas', T.un.toLocaleString('pt-BR'), rows.length + ' produto(s)', '', '', tr_('un')],
+    ['Frete', brl(T.frete), 'repassado aos Correios', '', '', tr_('frete', 'rel', false)],
+    ['Taxa Mercado Pago', brl(T.tmp), 'cartão 3,98% · Pix 0,99%', '', '', tr_('tmp', 'rel', false)],
+    ['Taxa Shopify', brl(T.tsh), '2% por venda (plano Basic)', '', '', tr_('tsh', 'rel', false)],
+    ['Imposto (Simples)', brl(T.imp), (IMPOSTO * 100).toFixed(2).replace('.', ',').replace(/,00$/, '') + '% do faturamento · altere no campo Imposto', '', '', tr_('imp', 'rel', false)],
+    ['CMV total', brl(T.cmv), pct(T.cmv / T.fat) + ' do faturamento' + (semCusto ? ` · ${semCusto} produto(s) sem custo` : ''), semCusto ? 'warn' : '', '', tr_('cmv', 'rel', false)],
+    ['Lucro bruto', brl(T.lb), 'faturamento − frete − CMV', '', sinal(T.lb), tr_('lb')],
+    ['Margem de contribuição', pct(T.mcp), 'lucro bruto ÷ faturamento', '', sinal(T.lb), tr_('mcp', 'pp')],
+    ['Lucro líquido', brl(T.ll), 'o que sobra depois de CMV, frete, taxas e imposto', '', sinal(T.ll), tr_('ll')],
+    ['Margem líquida', pct(T.mlp), 'lucro líquido ÷ faturamento', '', sinal(T.ll), tr_('mlp', 'pp')],
+    ['Cancelamentos', brl(S.cv), S.cu + ' unidade(s)', '', '', ts_('cv')],
+    ['Devoluções', brl(S.dv), S.du + ' unidade(s)', '', '', ts_('dv')],
+    ['Reembolsos', brl(S.rv), S.ru + ' unidade(s) · sem o produto voltar', '', '', ts_('rv')],
     ['Mais devolução/cancelamento', top && (top.du + top.cu) ? top.nome : 'nenhum', '']
   ];
-  $('kpis').replaceChildren(...k.map(([l, v, s, sc, vc]) => {
+  $('kpis').replaceChildren(...k.map(([l, v, s, sc, vc, tdn]) => {
     const c = document.createElement('div'); c.className = 'card';
     const a = document.createElement('div'); a.className = 'l'; a.textContent = l;
-    const b = document.createElement('div'); b.className = 'v ' + (vc || ''); b.textContent = v;
+    const row = document.createElement('div'); row.className = 'vrow';
+    const b = document.createElement('div'); b.className = 'v ' + (vc || ''); b.textContent = v; row.append(b);
+    if (tdn) { const bd = document.createElement('span'); bd.className = 'trend ' + tdn.cls; bd.textContent = tdn.seta + ' ' + tdn.txt; bd.title = 'comparado com ' + tdn.prot; row.append(bd); }
     if (l.startsWith('Mais')) { b.style.fontSize = '14px'; b.style.lineHeight = '20px'; }
     const d = document.createElement('div'); d.className = 's ' + (sc || ''); d.textContent = s;
-    c.append(a, b, d); return c;
+    c.append(a, row, d);
+    if (tdn) { const cmp = document.createElement('div'); cmp.className = 's'; cmp.textContent = 'vs ' + tdn.prot; c.append(cmp); }
+    return c;
   }));
 
   if (!rows.length) { const tr = document.createElement('tr'); const td = document.createElement('td'); td.colSpan = 14; td.className = 'empty'; td.textContent = 'Nenhuma venda neste período.'; tr.append(td); $('tb').replaceChildren(tr); $('tf').replaceChildren(); }
