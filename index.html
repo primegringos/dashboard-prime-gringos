@@ -15,6 +15,8 @@
   .kpi .l{color:#616161;font-size:13px}
   .kpi .v{font-size:24px;line-height:32px;font-weight:650;font-variant-numeric:tabular-nums;margin:4px 0}
   .kpi .s{font-size:12px;line-height:16px;color:#616161}
+  @media (max-width:520px){ .kpi .v{font-size:19px;line-height:26px} .kpi .l{font-size:12px} .kpi .s{font-size:11px} }
+  .kpi .v{overflow-wrap:anywhere}
   .kpi .v.small{font-size:15px;line-height:22px}
   .pos{color:#29845a} .neg{color:#c70a24} .warn{color:#8a6116}
   .num{font-variant-numeric:tabular-nums;white-space:nowrap}
@@ -52,7 +54,7 @@
   </s-box>
   <div id="erro"></div>
 
-  <s-grid id="kpis" gridTemplateColumns="repeat(auto-fill, minmax(200px, 1fr))" gap="base"></s-grid>
+  <s-grid id="kpis" gridTemplateColumns="repeat(auto-fill, minmax(145px, 1fr))" gap="base"></s-grid>
 
   <s-grid gridTemplateColumns="repeat(auto-fit, minmax(320px, 1fr))" gap="base">
     <s-box padding="base" background="base" border="base" borderRadius="large" class="card"><s-stack gap="base"><s-heading>Para onde vai o faturamento</s-heading><div class="dn" id="dn1"></div></s-stack></s-box>
