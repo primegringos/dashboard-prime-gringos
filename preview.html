@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="shopify-api-key" content="2c938254915d7ab5ac0d912c6ba8b5cb">
+<script src="https://cdn.shopify.com/shopifycloud/app-bridge.js"></script>
+<script src="https://cdn.shopify.com/shopifycloud/polaris.js"></script>
+<title>DASHBOARD (prévia Polaris)</title>
+</head>
+<body>
+<s-page heading="DASHBOARD">
+  <s-section>
+    <s-stack gap="base">
+      <s-text>Em Nov/2026, a loja faturou R$ 251,94 em 1 pedido, com lucro líquido de R$ 17,87 e margem líquida de 7,1%.</s-text>
+      <s-grid gridTemplateColumns="repeat(auto-fit, minmax(140px, 1fr))" gap="base" alignItems="end">
+        <s-select label="Período" value="mes">
+          <s-option value="hoje">Hoje</s-option><s-option value="ontem">Ontem</s-option><s-option value="7">Últimos 7 dias</s-option>
+          <s-option value="15">Últimos 15 dias</s-option><s-option value="30">Últimos 30 dias</s-option><s-option value="mes">Mês</s-option><s-option value="ano">Ano inteiro</s-option>
+        </s-select>
+        <s-select label="Mês" value="11"><s-option value="10">Outubro</s-option><s-option value="11">Novembro</s-option></s-select>
+        <s-select label="Ano" value="2026"><s-option value="2026">2026</s-option></s-select>
+        <s-number-field label="Imposto (%)" value="10" suffix="%"></s-number-field>
+        <s-button variant="primary">Atualizar</s-button>
+      </s-grid>
+    </s-stack>
+  </s-section>
+
+  <s-grid gridTemplateColumns="repeat(auto-fit, minmax(220px, 1fr))" gap="base">
+    <s-section><s-stack gap="small-200"><s-text color="subdued">Faturamento</s-text><s-heading>R$ 251,94</s-heading><s-stack direction="inline" gap="small-200"><s-badge tone="success" icon="arrow-up">novo</s-badge><s-text color="subdued">vs Out/2026</s-text></s-stack></s-stack></s-section>
+    <s-section><s-stack gap="small-200"><s-text color="subdued">Unidades vendidas</s-text><s-heading>2</s-heading><s-stack direction="inline" gap="small-200"><s-badge tone="success" icon="arrow-up">novo</s-badge><s-text color="subdued">1 pedido</s-text></s-stack></s-stack></s-section>
+    <s-section><s-stack gap="small-200"><s-text color="subdued">Frete pago aos Correios</s-text><s-heading>R$ 19,00</s-heading><s-stack direction="inline" gap="small-200"><s-badge tone="critical">falta R$ 7,06</s-badge><s-text color="subdued">cliente pagou R$ 11,94</s-text></s-stack></s-stack></s-section>
+    <s-section><s-stack gap="small-200"><s-text color="subdued">Taxa Mercado Pago</s-text><s-heading>R$ 10,03</s-heading><s-stack direction="inline" gap="small-200"><s-badge tone="info">valor real</s-badge><s-text color="subdued">cobrado pelo Mercado Pago</s-text></s-stack></s-stack></s-section>
+    <s-section><s-stack gap="small-200"><s-text color="subdued">Taxa Shopify</s-text><s-heading>R$ 5,04</s-heading><s-text color="subdued">2% por venda (plano Basic)</s-text></s-stack></s-section>
+    <s-section><s-stack gap="small-200"><s-text color="subdued">Imposto (Simples)</s-text><s-heading>R$ 24,00</s-heading><s-text color="subdued">10% sobre os produtos (sem frete)</s-text></s-stack></s-section>
+    <s-section><s-stack gap="small-200"><s-text color="subdued">CMV total</s-text><s-heading>R$ 200,00</s-heading><s-text color="subdued">79,4% do faturamento</s-text></s-stack></s-section>
+    <s-section><s-stack gap="small-200"><s-text color="subdued">Lucro bruto · Margem de contribuição</s-text><s-heading>R$ 32,94 · 13,1%</s-heading><s-badge tone="success" icon="arrow-up">novo</s-badge></s-stack></s-section>
+    <s-section><s-stack gap="small-200"><s-text color="subdued">Lucro líquido · Margem líquida</s-text><s-heading>−R$ 6,13 · −2,4%</s-heading><s-badge tone="critical" icon="arrow-down">prejuízo</s-badge></s-stack></s-section>
+    <s-section><s-stack gap="small-200"><s-text color="subdued">Cancelamentos</s-text><s-heading>R$ 1,92</s-heading><s-text color="subdued">1 unidade</s-text></s-stack></s-section>
+    <s-section><s-stack gap="small-200"><s-text color="subdued">Devoluções</s-text><s-heading>R$ 0,00</s-heading><s-text color="subdued">0 unidade</s-text></s-stack></s-section>
+    <s-section><s-stack gap="small-200"><s-text color="subdued">Reembolsos</s-text><s-heading>R$ 0,00</s-heading><s-text color="subdued">0 unidade</s-text></s-stack></s-section>
+  </s-grid>
+
+  <s-section heading="Vendas por produto">
+    <s-table>
+      <s-table-header-row>
+        <s-table-header listSlot="primary">Produto</s-table-header>
+        <s-table-header format="numeric">Unid.</s-table-header>
+        <s-table-header format="currency">Faturamento</s-table-header>
+        <s-table-header format="currency">Frete Correios</s-table-header>
+        <s-table-header format="currency">Taxa MP</s-table-header>
+        <s-table-header format="currency">Taxa Shopify</s-table-header>
+        <s-table-header format="currency">Imposto</s-table-header>
+        <s-table-header format="currency">CMV</s-table-header>
+        <s-table-header format="currency">Lucro bruto</s-table-header>
+        <s-table-header format="numeric">Margem contrib.</s-table-header>
+        <s-table-header format="currency" listSlot="secondary">Lucro líquido</s-table-header>
+        <s-table-header format="numeric">Margem líquida</s-table-header>
+      </s-table-header-row>
+      <s-table-body>
+        <s-table-row>
+          <s-table-cell><s-stack direction="inline" gap="small-200" alignItems="center"><s-thumbnail size="small" alt="" src=""></s-thumbnail><s-text>Minoxidil Kirkland 5% – Tratamento 1 Mês</s-text></s-stack></s-table-cell>
+          <s-table-cell>2</s-table-cell><s-table-cell>R$ 251,94</s-table-cell><s-table-cell>R$ 19,00</s-table-cell><s-table-cell>R$ 10,03</s-table-cell>
+          <s-table-cell>R$ 5,04</s-table-cell><s-table-cell>R$ 24,00</s-table-cell><s-table-cell>R$ 200,00</s-table-cell><s-table-cell>R$ 32,94</s-table-cell>
+          <s-table-cell>13,1%</s-table-cell><s-table-cell><s-badge tone="critical">−R$ 6,13</s-badge></s-table-cell><s-table-cell>−2,4%</s-table-cell>
+        </s-table-row>
+      </s-table-body>
+    </s-table>
+  </s-section>
+
+  <s-section heading="Cancelamentos">
+    <s-table>
+      <s-table-header-row><s-table-header listSlot="primary">Produto</s-table-header><s-table-header format="numeric">Unid.</s-table-header><s-table-header format="currency" listSlot="secondary">Valor</s-table-header></s-table-header-row>
+      <s-table-body><s-table-row><s-table-cell>Bolha de Sabão – Unidade</s-table-cell><s-table-cell>1</s-table-cell><s-table-cell>R$ 1,92</s-table-cell></s-table-row></s-table-body>
+    </s-table>
+  </s-section>
+</s-page>
+</body>
+</html>
