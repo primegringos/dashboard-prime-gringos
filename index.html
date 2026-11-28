@@ -16,7 +16,8 @@
   .kpi .v{font-size:24px;line-height:32px;font-weight:650;font-variant-numeric:tabular-nums;margin:4px 0}
   .kpi .s{font-size:12px;line-height:16px;color:#616161}
   @media (max-width:520px){ .kpi .v{font-size:19px;line-height:26px} .kpi .l{font-size:12px} .kpi .s{font-size:11px} }
-  .kpi .v{overflow-wrap:anywhere}
+  .kpi .v{white-space:nowrap}
+  .kpi .v.small{white-space:normal}
   .kpi .v.small{font-size:15px;line-height:22px}
   .pos{color:#29845a} .neg{color:#c70a24} .warn{color:#8a6116}
   .num{font-variant-numeric:tabular-nums;white-space:nowrap}
@@ -454,6 +455,8 @@ async function carregar() {
     $('erro').replaceChildren(el('s-banner', {tone: 'critical', heading: 'Não foi possível carregar os pedidos'}, e.message));
   }
 }
+function ajustaGrid() { $('kpis').setAttribute('gridTemplateColumns', innerWidth < 560 ? 'repeat(2, minmax(0, 1fr))' : 'repeat(auto-fill, minmax(220px, 1fr))'); }
+ajustaGrid(); addEventListener('resize', ajustaGrid);
 try { $('periodo').value = 'mes'; } catch (e) {}
 $('periodo').addEventListener('change', desenhar);
 $('mes').addEventListener('change', () => { MES_SEL = $('mes').value; desenhar(); });
