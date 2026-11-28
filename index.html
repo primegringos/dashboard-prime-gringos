@@ -113,7 +113,7 @@
 <script>
 const TAXA_CARTAO = 0.0398, TAXA_PIX = 0.0099, TAXA_SHOPIFY = 0.02;
 // Conector (Google Apps Script) que busca a taxa real no Mercado Pago
-const CONECTOR = '';
+const CONECTOR = 'https://script.google.com/macros/s/AKfycbyZsBfttfKmq4D0kfLjufAutG49Q6VM8t-j0fn1RdsefddNTQn8tQFAyeI5q_AeaS-vmw/exec';
 let MP_STATUS = '';
 let IMPOSTO = 0.10;
 try { const v = parseFloat(localStorage.getItem('pg_imposto')); if (isFinite(v) && v >= 0 && v < 100) IMPOSTO = v / 100; } catch (e) {}
