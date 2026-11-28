@@ -9,6 +9,7 @@
 <title>DASHBOARD</title>
 <style>
   body{margin:0}
+  #kpis > s-box{box-shadow:0 1px 0 0 rgba(26,26,26,.07);border-radius:12px}
   .kpi .l{color:#616161;font-size:13px}
   .kpi .v{font-size:24px;line-height:32px;font-weight:650;font-variant-numeric:tabular-nums;margin:4px 0}
   .kpi .s{font-size:12px;line-height:16px;color:#616161}
@@ -375,7 +376,7 @@ function desenhar() {
       el('div', {class: 'v ' + (vc || '') + (l.startsWith('Mais') ? ' small' : ''), text: v}),
       el('s-stack', {direction: 'inline', gap: 'small-200', alignItems: 'center'}, badge(tdn), tdn ? el('span', {class: 's', text: 'vs ' + tdn.prot}) : null),
       sub ? el('div', {class: 's ' + (sc || ''), text: sub}) : null);
-    return el('s-section', {}, box);
+    return el('s-box', {padding: 'base', background: 'base', border: 'base', borderRadius: 'large'}, box);
   }));
 
   $('tbprod').replaceChildren(tabela(
