@@ -332,7 +332,7 @@ function prodEl(nome, img, aviso) {
 }
 function tabela(cabec, linhas, total, vazio) {
   if (!linhas.length) return el('s-text', {color: 'subdued', text: vazio});
-  const hr = el('s-table-header-row', {}, ...cabec.map((h, i) => el('s-table-header', i === 0 ? {listSlot: 'primary'} : (i === cabec.length - 1 ? {listSlot: 'secondary', format: 'numeric'} : {format: 'numeric'}), h)));
+  const hr = el('s-table-header-row', {}, ...cabec.map((h, i) => el('s-table-header', i === 0 ? {listSlot: 'primary'} : {format: 'numeric'}, h)));
   const linha = (cells, cls) => el('s-table-row', {}, ...cells.map((c) => el('s-table-cell', {}, typeof c === 'string' ? el('span', {class: 'num ' + (cls || ''), text: c}) : c)));
   const body = el('s-table-body', {}, ...linhas.map((l) => linha(l)), total ? linha(total, 'tot') : null);
   return el('s-table', {}, hr, body);
@@ -385,10 +385,10 @@ function desenhar() {
   }));
 
   $('tbprod').replaceChildren(tabela(
-    ['Produto', 'Unid.', 'Faturamento', 'Desconto', 'Frete cobrado', 'Frete Correios (contrato)', 'Taxa Mercado Pago', 'Taxa Shopify', 'Imposto', 'Custo unit.', 'CMV', 'Lucro bruto', 'Margem contrib.', 'Margem líquida', 'Lucro líquido'],
+    ['Produto', 'Unid.', 'Faturamento', 'Desconto', 'Frete cobrado', 'Frete Correios (contrato)', 'Taxa Mercado Pago', 'Taxa Shopify', 'Imposto', 'Custo unit.', 'CMV', 'Lucro bruto', 'Margem contrib.', 'Lucro líquido', 'Margem líquida'],
     rows.map((p) => [prodEl(p.nome, p.img, p.semCusto ? 'sem custo cadastrado' : ''), String(p.un), brl(p.fat), brl(p.desc), brl(p.freteC), brl(p.frete), brl(p.tmp), brl(p.tsh), brl(p.imp), p.semCusto || !p.un ? '—' : brl(p.cmv / p.un), brl(p.cmv),
-      el('span', {class: 'num ' + sinal(p.lb), text: brl(p.lb)}), el('span', {class: 'num ' + sinal(p.lb), text: pct(p.lb / p.fat)}), el('span', {class: 'num ' + sinal(p.ll), text: pct(p.ll / p.fat)}), el('span', {class: 'num ' + sinal(p.ll), text: brl(p.ll)})]),
-    rows.length ? ['Total', String(T.un), brl(T.fat), brl(T.desc), brl(T.freteC), brl(T.frete), brl(T.tmp), brl(T.tsh), brl(T.imp), '—', brl(T.cmv), brl(T.lb), pct(T.lb / T.fat), pct(T.ll / T.fat), brl(T.ll)] : null,
+      el('span', {class: 'num ' + sinal(p.lb), text: brl(p.lb)}), el('span', {class: 'num ' + sinal(p.lb), text: pct(p.lb / p.fat)}), el('span', {class: 'num ' + sinal(p.ll), text: brl(p.ll)}), el('span', {class: 'num ' + sinal(p.ll), text: pct(p.ll / p.fat)})]),
+    rows.length ? ['Total', String(T.un), brl(T.fat), brl(T.desc), brl(T.freteC), brl(T.frete), brl(T.tmp), brl(T.tsh), brl(T.imp), '—', brl(T.cmv), brl(T.lb), pct(T.lb / T.fat), brl(T.ll), pct(T.ll / T.fat)] : null,
     'Nenhuma venda neste período.'));
 
   const lista = (id, un, val, msg) => {
