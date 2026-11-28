@@ -81,8 +81,8 @@
 
   <div class="box">
     <h2>Vendas por produto</h2>
-    <div class="scroll"><table style="min-width:1180px">
-      <thead><tr><th>Produto</th><th>Unid.</th><th>Faturamento</th><th>Desconto</th><th>Frete</th><th>Taxa Mercado Pago</th><th>Taxa Shopify</th><th>Custo unit.</th><th>CMV</th><th>Lucro bruto</th><th>LB %</th><th>Margem contrib.</th><th>MC %</th></tr></thead>
+    <div class="scroll"><table style="min-width:1280px">
+      <thead><tr><th>Produto</th><th>Unid.</th><th>Faturamento</th><th>Desconto</th><th>Frete</th><th>Taxa Mercado Pago</th><th>Taxa Shopify</th><th>Imposto</th><th>Custo unit.</th><th>CMV</th><th>Lucro bruto</th><th>LB %</th><th>Margem contrib.</th><th>MC %</th></tr></thead>
       <tbody id="tb"></tbody><tfoot id="tf"></tfoot>
     </table></div>
   </div>
@@ -95,13 +95,13 @@
 
   <details>
     <summary>Como os números são calculados</summary>
-    <p>Faturamento = produtos com desconto + frete cobrado, menos reembolsos. Lucro bruto = faturamento − frete − CMV. Margem de contribuição = lucro bruto − taxa do Mercado Pago (3,98% cartão, 0,99% Pix) − taxa da Shopify (2%, plano Basic). Imposto não está descontado.</p>
+    <p>Faturamento = produtos com desconto + frete cobrado, menos reembolsos. Lucro bruto = faturamento − frete − CMV. Margem de contribuição = lucro bruto − taxa do Mercado Pago (3,98% cartão, 0,99% Pix) − taxa da Shopify (2%, plano Basic) − imposto do Simples (10% do faturamento, igual à sua tabela de precificação).</p>
     <p>CMV = custo por item × unidades vendidas, tirando as devolvidas. Cancelamento = pedido cancelado. Devolução = item reembolsado que voltou ao estoque. Reembolso = dinheiro devolvido sem o produto voltar. Cada caso entra em um só grupo, na data do pedido. Atualiza sozinho a cada minuto.</p>
   </details>
 </div>
 
 <script>
-const TAXA_CARTAO = 0.0398, TAXA_PIX = 0.0099, TAXA_SHOPIFY = 0.02;
+const TAXA_CARTAO = 0.0398, TAXA_PIX = 0.0099, TAXA_SHOPIFY = 0.02, IMPOSTO = 0.10;
 const $ = (id) => document.getElementById(id);
 const brl = (v) => v === null || v === undefined ? '—' : Number(v).toLocaleString('pt-BR', {style: 'currency', currency: 'BRL'});
 const pct = (v) => v === null || v === undefined || !isFinite(v) ? '—' : (v * 100).toFixed(1).replace('.', ',') + '%';
@@ -192,7 +192,7 @@ function desenhar() {
       q.du += r.devUn; q.dv += r.devVal; q.ru += r.reUn - r.devUn; q.rv += r.reVal - r.devVal;
     }
     const parte = r.soma > 0 ? r.val / r.soma : 0;
-    const p = P[r.id] || (P[r.id] = {nome: r.nome, img: r.img, un: 0, fat: 0, desc: 0, frete: 0, tmp: 0, tsh: 0, cmv: 0, semCusto: false});
+    const p = P[r.id] || (P[r.id] = {nome: r.nome, img: r.img, un: 0, fat: 0, desc: 0, frete: 0, tmp: 0, tsh: 0, imp: 0, cmv: 0, semCusto: false});
     const unLiq = r.un - r.devUn;
     p.un += unLiq;
     p.fat += r.val + r.frete * parte - r.reVal;
@@ -200,10 +200,11 @@ function desenhar() {
     p.frete += r.frete * parte;
     p.tmp += r.total * parte * (r.pix ? TAXA_PIX : TAXA_CARTAO);
     p.tsh += r.total * parte * TAXA_SHOPIFY;
+    p.imp += (r.total * parte - r.reVal) * IMPOSTO;
     if (r.cu === null) p.semCusto = true; else p.cmv += r.cu * unLiq;
   }
-  const rows = Object.values(P).map((p) => { p.lb = p.fat - p.frete - p.cmv; p.mc = p.lb - p.tmp - p.tsh; return p; }).sort((a, b) => b.fat - a.fat);
-  const T = rows.reduce((t, p) => { for (const k of ['un','fat','desc','frete','tmp','tsh','cmv','lb','mc']) t[k] += p[k]; return t; }, {un:0,fat:0,desc:0,frete:0,tmp:0,tsh:0,cmv:0,lb:0,mc:0});
+  const rows = Object.values(P).map((p) => { p.lb = p.fat - p.frete - p.cmv; p.mc = p.lb - p.tmp - p.tsh - p.imp; return p; }).sort((a, b) => b.fat - a.fat);
+  const T = rows.reduce((t, p) => { for (const k of ['un','fat','desc','frete','tmp','tsh','imp','cmv','lb','mc']) t[k] += p[k]; return t; }, {un:0,fat:0,desc:0,frete:0,tmp:0,tsh:0,imp:0,cmv:0,lb:0,mc:0});
   const perdas = Object.values(L);
   const S = perdas.reduce((t, q) => { for (const k of ['cu','cv','du','dv','ru','rv']) t[k] += q[k]; return t; }, {cu:0,cv:0,du:0,dv:0,ru:0,rv:0});
   const top = perdas.slice().sort((a, b) => (b.du + b.cu) - (a.du + a.cu))[0];
@@ -217,6 +218,7 @@ function desenhar() {
     ['Frete', brl(T.frete), 'repassado aos Correios'],
     ['Taxa Mercado Pago', brl(T.tmp), 'cartão 3,98% · Pix 0,99%'],
     ['Taxa Shopify', brl(T.tsh), '2% por venda (plano Basic)'],
+    ['Imposto (Simples)', brl(T.imp), '10% do faturamento'],
     ['CMV total', brl(T.cmv), pct(T.cmv / T.fat) + ' do faturamento' + (semCusto ? ` · ${semCusto} produto(s) sem custo` : ''), semCusto ? 'warn' : ''],
     ['Lucro bruto', brl(T.lb), pct(T.lb / T.fat) + ' · antes das taxas', '', sinal(T.lb)],
     ['Margem de contribuição', brl(T.mc), pct(T.mc / T.fat) + ' · depois de todas as taxas', '', sinal(T.mc)],
@@ -234,18 +236,18 @@ function desenhar() {
     c.append(a, b, d); return c;
   }));
 
-  if (!rows.length) { const tr = document.createElement('tr'); const td = document.createElement('td'); td.colSpan = 13; td.className = 'empty'; td.textContent = 'Nenhuma venda neste período.'; tr.append(td); $('tb').replaceChildren(tr); $('tf').replaceChildren(); }
+  if (!rows.length) { const tr = document.createElement('tr'); const td = document.createElement('td'); td.colSpan = 14; td.className = 'empty'; td.textContent = 'Nenhuma venda neste período.'; tr.append(td); $('tb').replaceChildren(tr); $('tf').replaceChildren(); }
   else {
     $('tb').replaceChildren(...rows.map((p) => {
       const tr = document.createElement('tr');
       prodCell(tr, p.nome, p.img, p.semCusto ? 'sem custo cadastrado' : '');
-      cell(tr, String(p.un)); cell(tr, brl(p.fat)); cell(tr, brl(p.desc)); cell(tr, brl(p.frete)); cell(tr, brl(p.tmp)); cell(tr, brl(p.tsh));
+      cell(tr, String(p.un)); cell(tr, brl(p.fat)); cell(tr, brl(p.desc)); cell(tr, brl(p.frete)); cell(tr, brl(p.tmp)); cell(tr, brl(p.tsh)); cell(tr, brl(p.imp));
       cell(tr, p.semCusto || !p.un ? '—' : brl(p.cmv / p.un)); cell(tr, brl(p.cmv));
       cell(tr, brl(p.lb), sinal(p.lb)); cell(tr, pct(p.lb / p.fat), sinal(p.lb)); cell(tr, brl(p.mc), sinal(p.mc)); cell(tr, pct(p.mc / p.fat), sinal(p.mc));
       return tr;
     }));
     const tr = document.createElement('tr');
-    cell(tr, 'Total'); cell(tr, String(T.un)); cell(tr, brl(T.fat)); cell(tr, brl(T.desc)); cell(tr, brl(T.frete)); cell(tr, brl(T.tmp)); cell(tr, brl(T.tsh)); cell(tr, '—'); cell(tr, brl(T.cmv)); cell(tr, brl(T.lb)); cell(tr, pct(T.lb / T.fat)); cell(tr, brl(T.mc)); cell(tr, pct(T.mc / T.fat));
+    cell(tr, 'Total'); cell(tr, String(T.un)); cell(tr, brl(T.fat)); cell(tr, brl(T.desc)); cell(tr, brl(T.frete)); cell(tr, brl(T.tmp)); cell(tr, brl(T.tsh)); cell(tr, brl(T.imp)); cell(tr, '—'); cell(tr, brl(T.cmv)); cell(tr, brl(T.lb)); cell(tr, pct(T.lb / T.fat)); cell(tr, brl(T.mc)); cell(tr, pct(T.mc / T.fat));
     $('tf').replaceChildren(tr);
   }
 
@@ -254,7 +256,7 @@ function desenhar() {
     if (!itens.length) { const tr = document.createElement('tr'); const td = document.createElement('td'); td.colSpan = 3; td.className = 'empty'; td.textContent = msg; tr.append(td); $(tbId).replaceChildren(tr); return; }
     $(tbId).replaceChildren(...itens.map((q) => { const tr = document.createElement('tr'); prodCell(tr, q.nome, q.img); cell(tr, String(q[un])); cell(tr, brl(q[val])); return tr; }));
   };
-  donut('dn1', [['CMV (custo)', T.cmv, '#8051ff'], ['Frete', T.frete, '#0094d5'], ['Taxa Mercado Pago', T.tmp, '#e8a200'], ['Taxa Shopify', T.tsh, '#29845a'], ['Margem de contribuição', Math.max(T.mc, 0), '#303030']], 'Faturamento', T.fat);
+  donut('dn1', [['CMV (custo)', T.cmv, '#8051ff'], ['Frete', T.frete, '#0094d5'], ['Taxa Mercado Pago', T.tmp, '#e8a200'], ['Taxa Shopify', T.tsh, '#29845a'], ['Imposto', T.imp, '#c70a24'], ['Margem de contribuição', Math.max(T.mc, 0), '#303030']], 'Faturamento', T.fat);
   donut('dn2', [['Vendas (faturamento)', T.fat, '#29845a'], ['Cancelamentos', S.cv, '#c70a24'], ['Devoluções', S.dv, '#e8a200'], ['Reembolsos', S.rv, '#0094d5']], 'Total', T.fat + S.cv + S.dv + S.rv);
   lista('tc', 'cu', 'cv', 'Nenhum cancelamento neste período.');
   lista('td', 'du', 'dv', 'Nenhuma devolução neste período.');
