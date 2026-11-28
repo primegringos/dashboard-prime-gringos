@@ -16,6 +16,8 @@
   .lead{margin:4px 0 0;color:var(--mute)}
   .lead b{color:var(--ink)}
   .ctl{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+  .imp{display:flex;align-items:center;gap:4px;color:var(--mute)}
+  .imp input{width:64px;font:inherit;padding:6px 8px;border:1px solid #8a8a8a;border-radius:8px}
   select{font:inherit;padding:6px 28px 6px 10px;border:1px solid #8a8a8a;border-radius:8px;background:#fff;appearance:auto}
   button{font:inherit;font-weight:550;padding:6px 12px;border-radius:8px;border:0;background:var(--btn);color:#fff;cursor:pointer;box-shadow:0 -1px 0 1px rgba(0,0,0,.8) inset,0 0 0 1px #303030 inset,0 .5px 0 1.5px rgba(255,255,255,.25) inset}
   .upd{color:var(--mute);font-size:12px}
@@ -67,6 +69,7 @@
       <select id="periodo" aria-label="Período"><option value="hoje">Hoje</option><option value="ontem">Ontem</option><option value="7">Últimos 7 dias</option><option value="15">Últimos 15 dias</option><option value="30">Últimos 30 dias</option><option value="mes" selected>Mês</option><option value="ano">Ano inteiro</option></select>
       <select id="mes" aria-label="Mês"></select>
       <select id="ano" aria-label="Ano"></select>
+      <label class="imp">Imposto <input id="imposto" type="number" min="0" max="99" step="0.01" inputmode="decimal"> %</label>
       <button id="atualizar">Atualizar</button>
     </div>
   </div>
@@ -95,13 +98,15 @@
 
   <details>
     <summary>Como os números são calculados</summary>
-    <p>Faturamento = produtos com desconto + frete cobrado, menos reembolsos. Lucro bruto = faturamento − frete − CMV. Margem de contribuição = lucro bruto − taxa do Mercado Pago (3,98% cartão, 0,99% Pix) − taxa da Shopify (2%, plano Basic) − imposto do Simples (10% do faturamento, igual à sua tabela de precificação).</p>
+    <p>Faturamento = produtos com desconto + frete cobrado, menos reembolsos. Lucro bruto = faturamento − frete − CMV. Margem de contribuição = lucro bruto − taxa do Mercado Pago (3,98% cartão, 0,99% Pix) − taxa da Shopify (2%, plano Basic) − imposto do Simples (alíquota no campo Imposto, no topo; começa em 10%, igual à sua tabela de precificação, e fica salva neste navegador).</p>
     <p>CMV = custo por item × unidades vendidas, tirando as devolvidas. Cancelamento = pedido cancelado. Devolução = item reembolsado que voltou ao estoque. Reembolso = dinheiro devolvido sem o produto voltar. Cada caso entra em um só grupo, na data do pedido. Atualiza sozinho a cada minuto.</p>
   </details>
 </div>
 
 <script>
-const TAXA_CARTAO = 0.0398, TAXA_PIX = 0.0099, TAXA_SHOPIFY = 0.02, IMPOSTO = 0.10;
+const TAXA_CARTAO = 0.0398, TAXA_PIX = 0.0099, TAXA_SHOPIFY = 0.02;
+let IMPOSTO = 0.10;
+try { const v = parseFloat(localStorage.getItem('pg_imposto')); if (isFinite(v) && v >= 0 && v < 100) IMPOSTO = v / 100; } catch (e) {}
 const $ = (id) => document.getElementById(id);
 const brl = (v) => v === null || v === undefined ? '—' : Number(v).toLocaleString('pt-BR', {style: 'currency', currency: 'BRL'});
 const pct = (v) => v === null || v === undefined || !isFinite(v) ? '—' : (v * 100).toFixed(1).replace('.', ',') + '%';
@@ -218,7 +223,7 @@ function desenhar() {
     ['Frete', brl(T.frete), 'repassado aos Correios'],
     ['Taxa Mercado Pago', brl(T.tmp), 'cartão 3,98% · Pix 0,99%'],
     ['Taxa Shopify', brl(T.tsh), '2% por venda (plano Basic)'],
-    ['Imposto (Simples)', brl(T.imp), '10% do faturamento'],
+    ['Imposto (Simples)', brl(T.imp), (IMPOSTO * 100).toFixed(2).replace('.', ',').replace(/,00$/, '') + '% do faturamento · altere no campo Imposto'],
     ['CMV total', brl(T.cmv), pct(T.cmv / T.fat) + ' do faturamento' + (semCusto ? ` · ${semCusto} produto(s) sem custo` : ''), semCusto ? 'warn' : ''],
     ['Lucro bruto', brl(T.lb), pct(T.lb / T.fat) + ' · antes das taxas', '', sinal(T.lb)],
     ['Margem de contribuição', brl(T.mc), pct(T.mc / T.fat) + ' · depois de todas as taxas', '', sinal(T.mc)],
@@ -312,6 +317,8 @@ async function carregar() {
   }
 }
 ['periodo', 'mes', 'ano'].forEach((id) => $(id).addEventListener('change', desenhar));
+$('imposto').value = String(Math.round(IMPOSTO * 10000) / 100);
+$('imposto').addEventListener('change', () => { const v = parseFloat(String($('imposto').value).replace(',', '.')); if (!isFinite(v) || v < 0 || v >= 100) { $('imposto').value = String(Math.round(IMPOSTO * 10000) / 100); return; } IMPOSTO = v / 100; try { localStorage.setItem('pg_imposto', String(v)); } catch (e) {} desenhar(); });
 $('atualizar').addEventListener('click', carregar);
 carregar();
 setInterval(() => { if (!document.hidden) carregar(); }, 60000);
