@@ -32,19 +32,19 @@ function b64(s) {
 
 // Só aceita pedidos vindos do DASHBOARD aberto dentro da sua loja Shopify
 function verificarSessao(t) {
-  const segredo = PropertiesService.getScriptProperties().getProperty('SHOPIFY_SECRET');
+  const segredo = String(PropertiesService.getScriptProperties().getProperty('SHOPIFY_SECRET') || '').trim();
   if (!segredo) throw new Error('SHOPIFY_SECRET não configurado');
   const partes = String(t || '').split('.');
   if (partes.length !== 3) throw new Error('sessão ausente');
   const assinatura = Utilities.base64EncodeWebSafe(Utilities.computeHmacSha256Signature(partes[0] + '.' + partes[1], segredo)).replace(/=+$/, '');
-  if (assinatura !== partes[2]) throw new Error('sessão inválida');
+  if (assinatura !== partes[2]) throw new Error('sessão inválida (confira a SHOPIFY_SECRET: ' + segredo.length + ' caracteres)');
   const p = JSON.parse(b64(partes[1]));
   const agora = Date.now() / 1000;
   if (p.aud !== CLIENT_ID || p.dest !== LOJA || p.exp < agora - 30 || p.nbf > agora + 30) throw new Error('sessão expirada');
 }
 
 function pagamentosMP(ini, fim) {
-  const token = PropertiesService.getScriptProperties().getProperty('MP_TOKEN');
+  const token = String(PropertiesService.getScriptProperties().getProperty('MP_TOKEN') || '').trim();
   if (!token) throw new Error('MP_TOKEN não configurado');
   const out = [];
   for (let offset = 0; offset < 2000; offset += 100) {
