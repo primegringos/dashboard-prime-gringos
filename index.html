@@ -40,6 +40,16 @@
   .empty{padding:16px;color:var(--mute)}
   .three{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:12px}
   .three .box{margin:0}
+  .donuts{display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:12px;margin-bottom:16px}
+  .donuts .box{margin:0}
+  .dn{display:flex;flex-wrap:wrap;align-items:center;gap:16px;padding:4px 16px 16px}
+  .dn svg{flex:none}
+  .leg{flex:1;min-width:180px;display:flex;flex-direction:column;gap:6px}
+  .leg div{display:flex;align-items:center;gap:8px;font-variant-numeric:tabular-nums}
+  .leg i{width:10px;height:10px;border-radius:3px;flex:none}
+  .leg span{flex:1}
+  .leg b{font-weight:550}
+  .leg em{font-style:normal;color:var(--mute);width:52px;text-align:right}
   details{color:var(--mute);font-size:12px;margin-top:16px}
   details summary{cursor:pointer}
   .err{background:#fee8eb;color:#8e0b21;border-radius:12px;padding:12px 16px;margin-bottom:16px}
@@ -63,6 +73,11 @@
   <div id="erro"></div>
 
   <div class="grid" id="kpis"></div>
+
+  <div class="donuts">
+    <div class="box"><h2>Para onde vai o faturamento</h2><div class="dn" id="dn1"></div></div>
+    <div class="box"><h2>Vendas, cancelamentos, devoluções e reembolsos</h2><div class="dn" id="dn2"></div></div>
+  </div>
 
   <div class="box">
     <h2>Vendas por produto</h2>
@@ -239,9 +254,39 @@ function desenhar() {
     if (!itens.length) { const tr = document.createElement('tr'); const td = document.createElement('td'); td.colSpan = 3; td.className = 'empty'; td.textContent = msg; tr.append(td); $(tbId).replaceChildren(tr); return; }
     $(tbId).replaceChildren(...itens.map((q) => { const tr = document.createElement('tr'); prodCell(tr, q.nome, q.img); cell(tr, String(q[un])); cell(tr, brl(q[val])); return tr; }));
   };
+  donut('dn1', [['CMV (custo)', T.cmv, '#8051ff'], ['Frete', T.frete, '#0094d5'], ['Taxa Mercado Pago', T.tmp, '#e8a200'], ['Taxa Shopify', T.tsh, '#29845a'], ['Margem de contribuição', Math.max(T.mc, 0), '#303030']], 'Faturamento', T.fat);
+  donut('dn2', [['Vendas (faturamento)', T.fat, '#29845a'], ['Cancelamentos', S.cv, '#c70a24'], ['Devoluções', S.dv, '#e8a200'], ['Reembolsos', S.rv, '#0094d5']], 'Total', T.fat + S.cv + S.dv + S.rv);
   lista('tc', 'cu', 'cv', 'Nenhum cancelamento neste período.');
   lista('td', 'du', 'dv', 'Nenhuma devolução neste período.');
   lista('tr', 'ru', 'rv', 'Nenhum reembolso neste período.');
+}
+
+function donut(id, parts, centro, total) {
+  const NS = 'http://www.w3.org/2000/svg', R = 62, C = 2 * Math.PI * R;
+  const svg = document.createElementNS(NS, 'svg'); svg.setAttribute('viewBox', '0 0 160 160'); svg.setAttribute('width', '160'); svg.setAttribute('height', '160');
+  svg.setAttribute('role', 'img'); svg.setAttribute('aria-label', centro + ' ' + brl(total));
+  const base = document.createElementNS(NS, 'circle'); base.setAttribute('cx', 80); base.setAttribute('cy', 80); base.setAttribute('r', R); base.setAttribute('fill', 'none'); base.setAttribute('stroke', '#ebebeb'); base.setAttribute('stroke-width', 22); svg.append(base);
+  const soma = parts.reduce((a, p) => a + Math.max(p[1], 0), 0);
+  let off = 0;
+  for (const [nome, v, cor] of parts) {
+    if (!(v > 0) || !soma) continue;
+    const len = v / soma * C;
+    const c = document.createElementNS(NS, 'circle'); c.setAttribute('cx', 80); c.setAttribute('cy', 80); c.setAttribute('r', R); c.setAttribute('fill', 'none');
+    c.setAttribute('stroke', cor); c.setAttribute('stroke-width', 22); c.setAttribute('stroke-dasharray', len + ' ' + (C - len)); c.setAttribute('stroke-dashoffset', -off); c.setAttribute('transform', 'rotate(-90 80 80)');
+    const t = document.createElementNS(NS, 'title'); t.textContent = nome + ': ' + brl(v); c.append(t);
+    svg.append(c); off += len;
+  }
+  const t1 = document.createElementNS(NS, 'text'); t1.setAttribute('x', 80); t1.setAttribute('y', 76); t1.setAttribute('text-anchor', 'middle'); t1.setAttribute('font-size', 11); t1.setAttribute('fill', '#616161'); t1.textContent = centro;
+  const t2 = document.createElementNS(NS, 'text'); t2.setAttribute('x', 80); t2.setAttribute('y', 94); t2.setAttribute('text-anchor', 'middle'); t2.setAttribute('font-size', 14); t2.setAttribute('font-weight', 650); t2.setAttribute('fill', '#303030'); t2.textContent = brl(total);
+  svg.append(t1, t2);
+  const leg = document.createElement('div'); leg.className = 'leg';
+  for (const [nome, v, cor] of parts) {
+    const d = document.createElement('div'); const i = document.createElement('i'); i.style.background = cor;
+    const sp = document.createElement('span'); sp.textContent = nome; const b = document.createElement('b'); b.textContent = brl(v);
+    const em = document.createElement('em'); em.textContent = pct(soma ? Math.max(v, 0) / soma : null);
+    d.append(i, sp, b, em); leg.append(d);
+  }
+  $(id).replaceChildren(svg, leg);
 }
 
 function meses() {
