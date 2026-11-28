@@ -105,7 +105,7 @@
 
   <details>
     <summary>Como os números são calculados</summary>
-    <p>Faturamento = produtos com desconto + frete cobrado, menos reembolsos. Frete: o cliente paga junto no total do pedido e você repassa aos Correios, por isso entra no faturamento e sai no lucro bruto. Lucro bruto = faturamento − frete − CMV; margem de contribuição = lucro bruto ÷ faturamento. Lucro líquido = lucro bruto − taxa do Mercado Pago (3,98% cartão, 0,99% Pix) − taxa da Shopify (2%, plano Basic) − imposto do Simples; margem líquida = lucro líquido ÷ faturamento. Alíquota do imposto: campo Imposto, no topo ( começa em 10%, igual à sua tabela de precificação, e fica salva neste navegador).</p>
+    <p>Faturamento = produtos com desconto + frete cobrado, menos reembolsos. Frete: o cliente paga junto no total do pedido e você repassa aos Correios, por isso entra no faturamento e sai no lucro bruto. Lucro bruto = faturamento − frete − CMV; margem de contribuição = lucro bruto ÷ faturamento. Lucro líquido = lucro bruto − taxa do Mercado Pago (3,98% cartão, 0,99% Pix) − taxa da Shopify (2%, plano Basic) − imposto do Simples; margem líquida = lucro líquido ÷ faturamento. Imposto: calculado só sobre o valor dos produtos, sem o frete. Alíquota: campo Imposto, no topo ( começa em 10%, igual à sua tabela de precificação, e fica salva neste navegador).</p>
     <p>CMV = custo por item × unidades vendidas, tirando as devolvidas. Cancelamento = pedido cancelado. Devolução = item reembolsado que voltou ao estoque. Reembolso = dinheiro devolvido sem o produto voltar. Cada caso entra em um só grupo, na data do pedido. Atualiza sozinho a cada minuto.</p>
   </details>
 </div>
@@ -220,7 +220,7 @@ function calcular(ini, fim) {
     p.frete += r.frete * parte;
     p.tmp += r.total * parte * (r.pix ? TAXA_PIX : TAXA_CARTAO);
     p.tsh += r.total * parte * TAXA_SHOPIFY;
-    p.imp += (r.total * parte - r.reVal) * IMPOSTO;
+    p.imp += (r.val - r.reVal) * IMPOSTO;
     if (r.cu === null) p.semCusto = true; else p.cmv += r.cu * unLiq;
   }
   const rows = Object.values(P).map((p) => { p.lb = p.fat - p.frete - p.cmv; p.ll = p.lb - p.tmp - p.tsh - p.imp; return p; }).sort((a, b) => b.fat - a.fat);
@@ -261,7 +261,7 @@ function desenhar() {
     ['Frete', brl(T.frete), 'repassado aos Correios', '', '', tr_('frete', 'rel', false)],
     ['Taxa Mercado Pago', brl(T.tmp), 'cartão 3,98% · Pix 0,99%', '', '', tr_('tmp', 'rel', false)],
     ['Taxa Shopify', brl(T.tsh), '2% por venda (plano Basic)', '', '', tr_('tsh', 'rel', false)],
-    ['Imposto (Simples)', brl(T.imp), (IMPOSTO * 100).toFixed(2).replace('.', ',').replace(/,00$/, '') + '% do faturamento · altere no campo Imposto', '', '', tr_('imp', 'rel', false)],
+    ['Imposto (Simples)', brl(T.imp), (IMPOSTO * 100).toFixed(2).replace('.', ',').replace(/,00$/, '') + '% sobre os produtos (sem frete) · altere no campo Imposto', '', '', tr_('imp', 'rel', false)],
     ['CMV total', brl(T.cmv), pct(T.cmv / T.fat) + ' do faturamento' + (semCusto ? ` · ${semCusto} produto(s) sem custo` : ''), semCusto ? 'warn' : '', '', tr_('cmv', 'rel', false)],
     ['Lucro bruto', brl(T.lb), 'faturamento − frete − CMV', '', sinal(T.lb), tr_('lb')],
     ['Margem de contribuição', pct(T.mcp), 'lucro bruto ÷ faturamento', '', sinal(T.lb), tr_('mcp', 'pp')],
