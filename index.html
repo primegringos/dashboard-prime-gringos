@@ -127,7 +127,7 @@ const diasAtras = (n) => diaLocal(new Date(Date.now() - n * 864e5).toISOString()
 const mesAtual = () => mesLocal(new Date().toISOString());
 const NOMES = ['Jan','Fev','Mar','Abr','Mai','Jun','Jul','Ago','Set','Out','Nov','Dez'];
 
-const Q = `query($after:String){ orders(first:100, after:$after, sortKey:CREATED_AT, reverse:true){ pageInfo{hasNextPage endCursor} nodes{ name createdAt cancelledAt paymentGatewayNames totalPriceSet{shopMoney{amount}} totalShippingPriceSet{shopMoney{amount}} transactions{ kind status createdAt amountSet{shopMoney{amount}} paymentId } refunds{ refundLineItems(first:50){ nodes{ quantity restockType subtotalSet{shopMoney{amount}} lineItem{ id } } } } lineItems(first:50){ nodes{ id title quantity originalTotalSet{shopMoney{amount}} discountedTotalSet{shopMoney{amount}} image{url(transform:{maxWidth:96,maxHeight:96})} product{ id title featuredMedia{ preview{ image{ url(transform:{maxWidth:96,maxHeight:96}) } } } } variant{ inventoryItem{ unitCost{amount} } } } } } } }`;
+const Q = `query($after:String){ orders(first:100, after:$after, sortKey:CREATED_AT, reverse:true){ pageInfo{hasNextPage endCursor} nodes{ id name createdAt cancelledAt paymentGatewayNames totalPriceSet{shopMoney{amount}} totalShippingPriceSet{shopMoney{amount}} transactions{ kind status createdAt amountSet{shopMoney{amount}} paymentId } refunds{ refundLineItems(first:50){ nodes{ quantity restockType subtotalSet{shopMoney{amount}} lineItem{ id } } } } lineItems(first:50){ nodes{ id title quantity originalTotalSet{shopMoney{amount}} discountedTotalSet{shopMoney{amount}} image{url(transform:{maxWidth:96,maxHeight:96})} product{ id title featuredMedia{ preview{ image{ url(transform:{maxWidth:96,maxHeight:96}) } } } } variant{ inventoryItem{ unitCost{amount} } } } } } } }`;
 
 async function gql(query, variables) {
   const r = await fetch('shopify:admin/api/2026-10/graphql.json', {method: 'POST', body: JSON.stringify({query, variables})});
@@ -179,6 +179,50 @@ async function taxasReais(nodes) {
   return mapa;
 }
 
+// Frete real: preço do contrato Correios para o peso/medidas de cada pedido
+let FRETE_STATUS = '';
+const QF = `query($ids:[ID!]!){ nodes(ids:$ids){ ... on Order{ name shippingAddress{ zip } shippingLines(first:3){ nodes{ title } } lineItems(first:50){ nodes{ quantity product{ metafield(namespace:"custom", key:"ficha_tecnica"){ value } } } } } } }`;
+function medidas(txt) {
+  const t = String(txt || '');
+  const m = t.match(/Medidas[^:]*:\s*([\d.,]+)\s*x\s*([\d.,]+)\s*x\s*([\d.,]+)/i);
+  const w = t.match(/Peso[^:\n]*:\s*([\d.,]+)\s*(kg|g)/i);
+  const n = (v) => Number(String(v).replace(',', '.'));
+  return {L: m ? n(m[1]) : null, A: m ? n(m[2]) : null, P: m ? n(m[3]) : null, g: w ? n(w[1]) * (w[2].toLowerCase() === 'kg' ? 1000 : 1) : null};
+}
+async function fretesReais(nodes) {
+  const mapa = new Map();
+  if (!CONECTOR || !nodes.length) return mapa;
+  try {
+    const ativos = nodes.filter((o) => !o.cancelledAt && Number(o.totalShippingPriceSet.shopMoney.amount) > 0).slice(0, 100);
+    if (!ativos.length) return mapa;
+    const ids = ativos.map((o) => o.id);
+    const d = await gql(QF, {ids});
+    const lista = [];
+    for (const o of d.nodes) {
+      if (!o || !o.shippingAddress || !o.shippingAddress.zip) continue;
+      const tit = ((o.shippingLines.nodes[0] || {}).title || '').toUpperCase();
+      const serv = /SEDEX/.test(tit) ? '03220' : (/PAC/.test(tit) ? '03298' : null);
+      if (!serv) continue;
+      let g = 0, c = 0, l = 0, a = 0, ok = true;
+      for (const i of o.lineItems.nodes) {
+        const m = medidas(i.product && i.product.metafield && i.product.metafield.value);
+        if (!m.g) { ok = false; break; }
+        g += m.g * i.quantity;
+        if (m.L) { c = Math.max(c, m.L, m.P); l = Math.max(l, Math.min(m.L, m.P)); a += m.A * i.quantity; }
+      }
+      if (!ok) continue;
+      lista.push({p: o.name, s: serv, cep: o.shippingAddress.zip, g: Math.round(g), c: c || 16, l: l || 11, a: a || 2});
+    }
+    if (!lista.length) { FRETE_STATUS = 'sem peso cadastrado nos produtos'; return mapa; }
+    const t = await shopify.idToken();
+    const j = await (await fetch(CONECTOR + '?acao=frete&t=' + encodeURIComponent(t) + '&lista=' + encodeURIComponent(JSON.stringify(lista)))).json();
+    if (!j.ok) throw new Error(j.erro || 'erro no conector');
+    for (const k of Object.keys(j.fretes)) mapa.set(k, j.fretes[k]);
+    FRETE_STATUS = 'ok';
+  } catch (e) { FRETE_STATUS = 'Frete real indisponível (' + e.message + ')'; }
+  return mapa;
+}
+
 let LINHAS = [];
 async function buscar() {
   const nodes = []; let after = null;
@@ -189,6 +233,7 @@ async function buscar() {
     after = d.orders.pageInfo.endCursor;
   }
   const reais = await taxasReais(nodes);
+  const fretesR = await fretesReais(nodes);
   const rows = [];
   for (const o of nodes) {
     const gw = (o.paymentGatewayNames || []).join(' ');
@@ -210,7 +255,7 @@ async function buscar() {
         id: p.id || i.title, nome: p.title || i.title,
         img: (i.image && i.image.url) || (p.featuredMedia && p.featuredMedia.preview && p.featuredMedia.preview.image && p.featuredMedia.preview.image.url) || '',
         un: i.quantity, orig: Number(i.originalTotalSet.shopMoney.amount), val: Number(i.discountedTotalSet.shopMoney.amount),
-        cu: cu ? Number(cu.amount) : null, devUn, devVal, reUn, reVal, taxaReal: reais.has(o.name) ? reais.get(o.name) : null
+        cu: cu ? Number(cu.amount) : null, devUn, devVal, reUn, reVal, taxaReal: reais.has(o.name) ? reais.get(o.name) : null, freteReal: fretesR.has(o.name) ? fretesR.get(o.name) : null
       });
     }
   }
@@ -247,7 +292,7 @@ function periodo() {
 function calcular(ini, fim) {
   const doMes = LINHAS.filter((r) => r.dia >= ini && r.dia <= fim);
   const P = {}, L = {};
-  const pedidos = new Set(), mpReal = new Set(), mpEst = new Set();
+  const pedidos = new Set(), mpReal = new Set(), mpEst = new Set(), frReal = new Set(), frEst = new Set();
   for (const r of doMes) {
     if (r.cancelado) {
       const q = L[r.id] || (L[r.id] = {nome: r.nome, img: r.img, cu: 0, cv: 0, du: 0, dv: 0, ru: 0, rv: 0});
@@ -259,12 +304,14 @@ function calcular(ini, fim) {
       q.du += r.devUn; q.dv += r.devVal; q.ru += r.reUn - r.devUn; q.rv += r.reVal - r.devVal;
     }
     const parte = r.soma > 0 ? r.val / r.soma : 0;
-    const p = P[r.id] || (P[r.id] = {nome: r.nome, img: r.img, un: 0, fat: 0, desc: 0, frete: 0, tmp: 0, tsh: 0, imp: 0, cmv: 0, semCusto: false});
+    const p = P[r.id] || (P[r.id] = {nome: r.nome, img: r.img, un: 0, fat: 0, desc: 0, frete: 0, freteC: 0, tmp: 0, tsh: 0, imp: 0, cmv: 0, semCusto: false});
     const unLiq = r.un - r.devUn;
     p.un += unLiq;
     p.fat += r.val + r.frete * parte - r.reVal;
     p.desc += r.orig - r.val;
-    p.frete += r.frete * parte;
+    p.freteC += r.frete * parte;
+    p.frete += (r.freteReal !== null ? r.freteReal : r.frete) * parte;
+    (r.freteReal !== null ? frReal : frEst).add(r.pedido);
     p.tmp += r.taxaReal !== null ? r.taxaReal * parte : r.total * parte * (r.pix ? TAXA_PIX : TAXA_CARTAO);
     (r.taxaReal !== null ? mpReal : mpEst).add(r.pedido);
     p.tsh += r.total * parte * TAXA_SHOPIFY;
@@ -272,11 +319,11 @@ function calcular(ini, fim) {
     if (r.cu === null) p.semCusto = true; else p.cmv += r.cu * unLiq;
   }
   const rows = Object.values(P).map((p) => { p.lb = p.fat - p.frete - p.cmv; p.ll = p.lb - p.tmp - p.tsh - p.imp; return p; }).sort((a, b) => b.fat - a.fat);
-  const T = rows.reduce((t, p) => { for (const k of ['un','fat','desc','frete','tmp','tsh','imp','cmv','lb','ll']) t[k] += p[k]; return t; }, {un:0,fat:0,desc:0,frete:0,tmp:0,tsh:0,imp:0,cmv:0,lb:0,ll:0});
+  const T = rows.reduce((t, p) => { for (const k of ['un','fat','desc','frete','freteC','tmp','tsh','imp','cmv','lb','ll']) t[k] += p[k]; return t; }, {un:0,fat:0,desc:0,frete:0,freteC:0,tmp:0,tsh:0,imp:0,cmv:0,lb:0,ll:0});
   T.mcp = T.fat ? T.lb / T.fat : null; T.mlp = T.fat ? T.ll / T.fat : null;
   const perdas = Object.values(L);
   const S = perdas.reduce((t, q) => { for (const k of ['cu','cv','du','dv','ru','rv']) t[k] += q[k]; return t; }, {cu:0,cv:0,du:0,dv:0,ru:0,rv:0});
-  T.mpReal = mpReal.size; T.mpEst = mpEst.size;
+  T.mpReal = mpReal.size; T.mpEst = mpEst.size; T.frReal = frReal.size; T.frEst = frEst.size;
   return {rows, T, perdas, S, pedidos};
 }
 
@@ -307,7 +354,7 @@ function desenhar() {
   const k = [
     ['Faturamento', brl(T.fat), 'produtos + frete − reembolsos', '', '', tr_('fat')],
     ['Unidades vendidas', T.un.toLocaleString('pt-BR'), rows.length + ' produto(s)', '', '', tr_('un')],
-    ['Frete', brl(T.frete), 'repassado aos Correios', '', '', tr_('frete', 'rel', false)],
+    ['Frete pago aos Correios', brl(T.frete), 'cliente pagou ' + brl(T.freteC) + ' · ' + (T.freteC - T.frete >= 0 ? 'sobra ' : 'falta ') + brl(Math.abs(T.freteC - T.frete)) + (T.frReal ? ' · ' + T.frReal + ' pedido(s) com preço real do contrato' + (T.frEst ? ', ' + T.frEst + ' sem peso (usando o frete cobrado)' : '') : ' · usando o frete cobrado') + (FRETE_STATUS && FRETE_STATUS !== 'ok' ? ' · ' + FRETE_STATUS : ''), '', '', tr_('frete', 'rel', false)],
     ['Taxa Mercado Pago', brl(T.tmp), T.mpEst === 0 && T.mpReal > 0 ? 'valor real cobrado pelo Mercado Pago' : (T.mpReal > 0 ? T.mpReal + ' pedido(s) com taxa real · ' + T.mpEst + ' estimado(s)' : 'estimativa: cartão 3,98% · Pix 0,99%') + (MP_STATUS && MP_STATUS !== 'ok' ? ' · ' + MP_STATUS : ''), '', '', tr_('tmp', 'rel', false)],
     ['Taxa Shopify', brl(T.tsh), '2% por venda (plano Basic)', '', '', tr_('tsh', 'rel', false)],
     ['Imposto (Simples)', brl(T.imp), (IMPOSTO * 100).toFixed(2).replace('.', ',').replace(/,00$/, '') + '% sobre os produtos (sem frete) · altere no campo Imposto', '', '', tr_('imp', 'rel', false)],

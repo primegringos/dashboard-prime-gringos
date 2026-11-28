@@ -4,6 +4,10 @@
 // Configuração (Projeto → Configurações do projeto → Propriedades do script):
 //   MP_TOKEN        = Access Token de PRODUÇÃO do Mercado Pago (APP_USR-...)
 //   SHOPIFY_SECRET  = Chave secreta (client secret) do app DASHBOARD na Shopify
+//   CORREIOS_USUARIO = usuário do Meu Correios (CNPJ)
+//   CORREIOS_CODIGO  = código de acesso às APIs dos Correios (CWS)
+//   CORREIOS_CARTAO  = número do cartão de postagem
+//   CORREIOS_CEP     = CEP de origem (de onde você posta)
 // Ninguém além de você vê esses valores.
 
 const LOJA = 'https://93hecb-x2.myshopify.com';
@@ -12,6 +16,7 @@ const CLIENT_ID = '2c938254915d7ab5ac0d912c6ba8b5cb';
 function doGet(e) {
   try {
     verificarSessao(e.parameter.t);
+    if (e.parameter.acao === 'frete') return saida({ok: true, fretes: fretesCorreios(JSON.parse(e.parameter.lista || '[]'))});
     const ini = e.parameter.ini, fim = e.parameter.fim;
     if (!/^\d{4}-\d{2}-\d{2}$/.test(ini || '') || !/^\d{4}-\d{2}-\d{2}$/.test(fim || '')) throw new Error('período inválido');
     return saida({ok: true, pagamentos: pagamentosMP(ini, fim)});
@@ -69,4 +74,50 @@ function pagamentosMP(ini, fim) {
     if (!j.results || j.results.length < 100) break;
   }
   return out;
+}
+
+// ---------- Correios: preço real do contrato (API Preço) ----------
+function propC(k) { return String(PropertiesService.getScriptProperties().getProperty(k) || '').trim(); }
+
+function tokenCorreios() {
+  const cache = CacheService.getScriptCache();
+  const c = cache.get('tk_correios');
+  if (c) return c;
+  const usuario = propC('CORREIOS_USUARIO'), codigo = propC('CORREIOS_CODIGO'), cartao = propC('CORREIOS_CARTAO');
+  if (!usuario || !codigo || !cartao) throw new Error('dados dos Correios não configurados');
+  const r = UrlFetchApp.fetch('https://api.correios.com.br/token/v1/autentica/cartaopostagem', {
+    method: 'post', contentType: 'application/json', muteHttpExceptions: true,
+    headers: {Authorization: 'Basic ' + Utilities.base64Encode(usuario + ':' + codigo)},
+    payload: JSON.stringify({numero: cartao})
+  });
+  if (r.getResponseCode() !== 201 && r.getResponseCode() !== 200) throw new Error('Correios (token) respondeu ' + r.getResponseCode() + ': ' + r.getContentText().slice(0, 150));
+  const tk = JSON.parse(r.getContentText()).token;
+  cache.put('tk_correios', tk, 3000);
+  return tk;
+}
+
+// lista: [{p:'#1003', s:'03220', cep:'15440216', g:150, c:16, l:11, a:6}]
+function fretesCorreios(lista) {
+  const props = PropertiesService.getScriptProperties();
+  const origem = propC('CORREIOS_CEP').replace(/\D/g, '');
+  const out = {};
+  let tk = null;
+  for (const x of lista.slice(0, 200)) {
+    const chave = 'frete_' + x.p + '_' + x.s + '_' + x.g;
+    const salvo = props.getProperty(chave);
+    if (salvo) { out[x.p] = Number(salvo); continue; }
+    if (!tk) tk = tokenCorreios();
+    const q = 'cepOrigem=' + origem + '&cepDestino=' + String(x.cep).replace(/\D/g, '') + '&psObjeto=' + Math.max(1, Math.round(x.g))
+      + '&tpObjeto=2&comprimento=' + Math.max(16, Math.round(x.c)) + '&largura=' + Math.max(11, Math.round(x.l)) + '&altura=' + Math.max(2, Math.round(x.a));
+    const r = UrlFetchApp.fetch('https://api.correios.com.br/preco/v1/nacional/' + x.s + '?' + q, {headers: {Authorization: 'Bearer ' + tk}, muteHttpExceptions: true});
+    if (r.getResponseCode() !== 200) throw new Error('Correios (preço) respondeu ' + r.getResponseCode() + ': ' + r.getContentText().slice(0, 150));
+    const v = Number(String(JSON.parse(r.getContentText()).pcFinal).replace(/\./g, '').replace(',', '.'));
+    if (isFinite(v)) { out[x.p] = v; props.setProperty(chave, String(v)); }
+  }
+  return out;
+}
+
+// Rode esta função no editor (Executar) para testar a conexão com os Correios
+function testarCorreios() {
+  Logger.log(JSON.stringify(fretesCorreios([{p: 'teste', s: '03220', cep: '15440216', g: 150, c: 16, l: 11, a: 6}])));
 }
