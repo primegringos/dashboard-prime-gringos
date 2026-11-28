@@ -181,7 +181,7 @@ async function taxasReais(nodes) {
 
 // Frete real: preço do contrato Correios para o peso/medidas de cada pedido
 let FRETE_STATUS = '';
-const QF = `query($ids:[ID!]!){ nodes(ids:$ids){ ... on Order{ name shippingAddress{ zip } shippingLines(first:3){ nodes{ title } } lineItems(first:50){ nodes{ quantity product{ metafield(namespace:"custom", key:"ficha_tecnica"){ value } } } } } } }`;
+const QF = `query($ids:[ID!]!){ nodes(ids:$ids){ ... on Order{ name shippingAddress{ zip } shippingLines(first:3){ nodes{ title } } lineItems(first:50){ nodes{ quantity variant{ inventoryItem{ measurement{ weight{ value unit } } } } product{ metafield(namespace:"custom", key:"ficha_tecnica"){ value } } } } } } }`;
 function medidas(txt) {
   const t = String(txt || '');
   const m = t.match(/Medidas[^:]*:\s*([\d.,]+)\s*x\s*([\d.,]+)\s*x\s*([\d.,]+)/i);
@@ -206,6 +206,8 @@ async function fretesReais(nodes) {
       let g = 0, c = 0, l = 0, a = 0, ok = true;
       for (const i of o.lineItems.nodes) {
         const m = medidas(i.product && i.product.metafield && i.product.metafield.value);
+        const w = i.variant && i.variant.inventoryItem && i.variant.inventoryItem.measurement && i.variant.inventoryItem.measurement.weight;
+        if (w && w.value > 0) m.g = w.value * ({KILOGRAMS: 1000, GRAMS: 1, POUNDS: 453.6, OUNCES: 28.35}[w.unit] || 1);
         if (!m.g) { ok = false; break; }
         g += m.g * i.quantity;
         if (m.L) { c = Math.max(c, m.L, m.P); l = Math.max(l, Math.min(m.L, m.P)); a += m.A * i.quantity; }
@@ -232,8 +234,19 @@ async function buscar() {
     if (!d.orders.pageInfo.hasNextPage) break;
     after = d.orders.pageInfo.endCursor;
   }
-  const reais = await taxasReais(nodes);
-  const fretesR = await fretesReais(nodes);
+  NODES = nodes;
+  montar();
+}
+
+// Guarda as taxas/fretes reais já buscados (para não esperar a cada atualização)
+let NODES = [], REAIS = new Map(), FRETES = new Map();
+async function extras() {
+  const r = await taxasReais(NODES); if (r.size || MP_STATUS) REAIS = r;
+  const f = await fretesReais(NODES); if (f.size || FRETE_STATUS) FRETES = f;
+  montar();
+}
+function montar() {
+  const nodes = NODES, reais = REAIS, fretesR = FRETES;
   const rows = [];
   for (const o of nodes) {
     const gw = (o.paymentGatewayNames || []).join(' ');
@@ -452,6 +465,7 @@ async function carregar() {
     await buscar();
     $('erro').replaceChildren();
     meses(); desenhar();
+    extras().then(desenhar).catch(() => {});
     $('upd').textContent = 'Atualizado às ' + new Date().toLocaleTimeString('pt-BR', {hour: '2-digit', minute: '2-digit'});
   } catch (e) {
     const d = document.createElement('div'); d.className = 'err'; d.textContent = 'Não foi possível carregar os pedidos: ' + e.message; $('erro').replaceChildren(d);
