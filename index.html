@@ -38,7 +38,7 @@
       <s-grid gridTemplateColumns="repeat(auto-fit, minmax(140px, 1fr))" gap="base" alignItems="end">
         <s-select id="periodo" label="Período" value="mes">
           <s-option value="hoje">Hoje</s-option><s-option value="ontem">Ontem</s-option><s-option value="7">Últimos 7 dias</s-option>
-          <s-option value="15">Últimos 15 dias</s-option><s-option value="30">Últimos 30 dias</s-option><s-option value="mes">Mês</s-option><s-option value="ano">Ano inteiro</s-option>
+          <s-option value="15">Últimos 15 dias</s-option><s-option value="30">Últimos 30 dias</s-option><s-option value="mes" selected>Mês</s-option><s-option value="ano">Ano inteiro</s-option>
         </s-select>
         <s-select id="mes" label="Mês"></s-select>
         <s-select id="ano" label="Ano"></s-select>
@@ -449,6 +449,7 @@ async function carregar() {
     $('erro').replaceChildren(el('s-banner', {tone: 'critical', heading: 'Não foi possível carregar os pedidos'}, e.message));
   }
 }
+try { $('periodo').value = 'mes'; } catch (e) {}
 $('periodo').addEventListener('change', desenhar);
 $('mes').addEventListener('change', () => { MES_SEL = $('mes').value; desenhar(); });
 $('ano').addEventListener('change', () => { ANO_SEL = $('ano').value; desenhar(); });
