@@ -85,7 +85,7 @@
   <div class="box">
     <h2>Vendas por produto</h2>
     <div class="scroll"><table style="min-width:1480px">
-      <thead><tr><th>Produto</th><th>Unid.</th><th>Faturamento</th><th>Desconto</th><th>Frete</th><th>Taxa Mercado Pago</th><th>Taxa Shopify</th><th>Imposto</th><th>Custo unit.</th><th>CMV</th><th>Lucro bruto</th><th>LB %</th><th>Margem contrib.</th><th>MC %</th><th>Lucro líquido</th><th>LL %</th></tr></thead>
+      <thead><tr><th>Produto</th><th>Unid.</th><th>Faturamento</th><th>Desconto</th><th>Frete</th><th>Taxa Mercado Pago</th><th>Taxa Shopify</th><th>Imposto</th><th>Custo unit.</th><th>CMV</th><th>Lucro bruto</th><th>Margem contrib. %</th><th>Lucro líquido</th><th>Margem líquida %</th></tr></thead>
       <tbody id="tb"></tbody><tfoot id="tf"></tfoot>
     </table></div>
   </div>
@@ -98,7 +98,7 @@
 
   <details>
     <summary>Como os números são calculados</summary>
-    <p>Faturamento = produtos com desconto + frete cobrado, menos reembolsos. Lucro bruto = faturamento − frete − CMV. Frete: o cliente paga junto no total do pedido e você repassa aos Correios, por isso entra no faturamento e sai no lucro bruto. Margem de contribuição = lucro bruto − taxa do Mercado Pago (3,98% cartão, 0,99% Pix) − taxa da Shopify (2%, plano Basic). Lucro líquido = margem de contribuição − imposto do Simples (alíquota no campo Imposto, no topo; começa em 10%, igual à sua tabela de precificação, e fica salva neste navegador).</p>
+    <p>Faturamento = produtos com desconto + frete cobrado, menos reembolsos. Frete: o cliente paga junto no total do pedido e você repassa aos Correios, por isso entra no faturamento e sai no lucro bruto. Lucro bruto = faturamento − frete − CMV; margem de contribuição = lucro bruto ÷ faturamento. Lucro líquido = lucro bruto − taxa do Mercado Pago (3,98% cartão, 0,99% Pix) − taxa da Shopify (2%, plano Basic) − imposto do Simples; margem líquida = lucro líquido ÷ faturamento. Alíquota do imposto: campo Imposto, no topo ( começa em 10%, igual à sua tabela de precificação, e fica salva neste navegador).</p>
     <p>CMV = custo por item × unidades vendidas, tirando as devolvidas. Cancelamento = pedido cancelado. Devolução = item reembolsado que voltou ao estoque. Reembolso = dinheiro devolvido sem o produto voltar. Cada caso entra em um só grupo, na data do pedido. Atualiza sozinho a cada minuto.</p>
   </details>
 </div>
@@ -208,14 +208,14 @@ function desenhar() {
     p.imp += (r.total * parte - r.reVal) * IMPOSTO;
     if (r.cu === null) p.semCusto = true; else p.cmv += r.cu * unLiq;
   }
-  const rows = Object.values(P).map((p) => { p.lb = p.fat - p.frete - p.cmv; p.mc = p.lb - p.tmp - p.tsh; p.ll = p.mc - p.imp; return p; }).sort((a, b) => b.fat - a.fat);
-  const T = rows.reduce((t, p) => { for (const k of ['un','fat','desc','frete','tmp','tsh','imp','cmv','lb','mc','ll']) t[k] += p[k]; return t; }, {un:0,fat:0,desc:0,frete:0,tmp:0,tsh:0,imp:0,cmv:0,lb:0,mc:0,ll:0});
+  const rows = Object.values(P).map((p) => { p.lb = p.fat - p.frete - p.cmv; p.ll = p.lb - p.tmp - p.tsh - p.imp; return p; }).sort((a, b) => b.fat - a.fat);
+  const T = rows.reduce((t, p) => { for (const k of ['un','fat','desc','frete','tmp','tsh','imp','cmv','lb','ll']) t[k] += p[k]; return t; }, {un:0,fat:0,desc:0,frete:0,tmp:0,tsh:0,imp:0,cmv:0,lb:0,ll:0});
   const perdas = Object.values(L);
   const S = perdas.reduce((t, q) => { for (const k of ['cu','cv','du','dv','ru','rv']) t[k] += q[k]; return t; }, {cu:0,cv:0,du:0,dv:0,ru:0,rv:0});
   const top = perdas.slice().sort((a, b) => (b.du + b.cu) - (a.du + a.cu))[0];
   const semCusto = rows.filter((p) => p.semCusto).length;
 
-  $('lead').textContent = `${rotulo}, a loja faturou ${brl(T.fat)} em ${pedidos.size} pedido(s), com lucro líquido de ${brl(T.ll)} (${pct(T.ll / T.fat)}) depois de todas as taxas e do imposto.`;
+  $('lead').textContent = `${rotulo}, a loja faturou ${brl(T.fat)} em ${pedidos.size} pedido(s), com lucro líquido de ${brl(T.ll)} e margem líquida de ${pct(T.ll / T.fat)}.`;
 
   const k = [
     ['Faturamento', brl(T.fat), 'produtos + frete − reembolsos'],
@@ -225,9 +225,10 @@ function desenhar() {
     ['Taxa Shopify', brl(T.tsh), '2% por venda (plano Basic)'],
     ['Imposto (Simples)', brl(T.imp), (IMPOSTO * 100).toFixed(2).replace('.', ',').replace(/,00$/, '') + '% do faturamento · altere no campo Imposto'],
     ['CMV total', brl(T.cmv), pct(T.cmv / T.fat) + ' do faturamento' + (semCusto ? ` · ${semCusto} produto(s) sem custo` : ''), semCusto ? 'warn' : ''],
-    ['Lucro bruto', brl(T.lb), pct(T.lb / T.fat) + ' · antes das taxas', '', sinal(T.lb)],
-    ['Margem de contribuição', brl(T.mc), pct(T.mc / T.fat) + ' · depois das taxas Mercado Pago e Shopify', '', sinal(T.mc)],
-    ['Lucro líquido', brl(T.ll), pct(T.ll / T.fat) + ' · depois de todas as taxas e do imposto', '', sinal(T.ll)],
+    ['Lucro bruto', brl(T.lb), 'faturamento − frete − CMV', '', sinal(T.lb)],
+    ['Margem de contribuição', pct(T.lb / T.fat), 'lucro bruto ÷ faturamento', '', sinal(T.lb)],
+    ['Lucro líquido', brl(T.ll), 'o que sobra depois de CMV, frete, taxas e imposto', '', sinal(T.ll)],
+    ['Margem líquida', pct(T.ll / T.fat), 'lucro líquido ÷ faturamento', '', sinal(T.ll)],
     ['Cancelamentos', brl(S.cv), S.cu + ' unidade(s)'],
     ['Devoluções', brl(S.dv), S.du + ' unidade(s)'],
     ['Reembolsos', brl(S.rv), S.ru + ' unidade(s) · sem o produto voltar'],
@@ -242,18 +243,18 @@ function desenhar() {
     c.append(a, b, d); return c;
   }));
 
-  if (!rows.length) { const tr = document.createElement('tr'); const td = document.createElement('td'); td.colSpan = 16; td.className = 'empty'; td.textContent = 'Nenhuma venda neste período.'; tr.append(td); $('tb').replaceChildren(tr); $('tf').replaceChildren(); }
+  if (!rows.length) { const tr = document.createElement('tr'); const td = document.createElement('td'); td.colSpan = 14; td.className = 'empty'; td.textContent = 'Nenhuma venda neste período.'; tr.append(td); $('tb').replaceChildren(tr); $('tf').replaceChildren(); }
   else {
     $('tb').replaceChildren(...rows.map((p) => {
       const tr = document.createElement('tr');
       prodCell(tr, p.nome, p.img, p.semCusto ? 'sem custo cadastrado' : '');
       cell(tr, String(p.un)); cell(tr, brl(p.fat)); cell(tr, brl(p.desc)); cell(tr, brl(p.frete)); cell(tr, brl(p.tmp)); cell(tr, brl(p.tsh)); cell(tr, brl(p.imp));
       cell(tr, p.semCusto || !p.un ? '—' : brl(p.cmv / p.un)); cell(tr, brl(p.cmv));
-      cell(tr, brl(p.lb), sinal(p.lb)); cell(tr, pct(p.lb / p.fat), sinal(p.lb)); cell(tr, brl(p.mc), sinal(p.mc)); cell(tr, pct(p.mc / p.fat), sinal(p.mc)); cell(tr, brl(p.ll), sinal(p.ll)); cell(tr, pct(p.ll / p.fat), sinal(p.ll));
+      cell(tr, brl(p.lb), sinal(p.lb)); cell(tr, pct(p.lb / p.fat), sinal(p.lb)); cell(tr, brl(p.ll), sinal(p.ll)); cell(tr, pct(p.ll / p.fat), sinal(p.ll));
       return tr;
     }));
     const tr = document.createElement('tr');
-    cell(tr, 'Total'); cell(tr, String(T.un)); cell(tr, brl(T.fat)); cell(tr, brl(T.desc)); cell(tr, brl(T.frete)); cell(tr, brl(T.tmp)); cell(tr, brl(T.tsh)); cell(tr, brl(T.imp)); cell(tr, '—'); cell(tr, brl(T.cmv)); cell(tr, brl(T.lb)); cell(tr, pct(T.lb / T.fat)); cell(tr, brl(T.mc)); cell(tr, pct(T.mc / T.fat)); cell(tr, brl(T.ll)); cell(tr, pct(T.ll / T.fat));
+    cell(tr, 'Total'); cell(tr, String(T.un)); cell(tr, brl(T.fat)); cell(tr, brl(T.desc)); cell(tr, brl(T.frete)); cell(tr, brl(T.tmp)); cell(tr, brl(T.tsh)); cell(tr, brl(T.imp)); cell(tr, '—'); cell(tr, brl(T.cmv)); cell(tr, brl(T.lb)); cell(tr, pct(T.lb / T.fat)); cell(tr, brl(T.ll)); cell(tr, pct(T.ll / T.fat));
     $('tf').replaceChildren(tr);
   }
 
