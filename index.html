@@ -15,7 +15,7 @@
   h1{margin:0;font-size:20px;line-height:24px;font-weight:650}
   .lead{margin:4px 0 0;color:var(--mute)}
   .lead b{color:var(--ink)}
-  .ctl{display:flex;gap:8px;align-items:center}
+  .ctl{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
   select{font:inherit;padding:6px 28px 6px 10px;border:1px solid #8a8a8a;border-radius:8px;background:#fff;appearance:auto}
   button{font:inherit;font-weight:550;padding:6px 12px;border-radius:8px;border:0;background:var(--btn);color:#fff;cursor:pointer;box-shadow:0 -1px 0 1px rgba(0,0,0,.8) inset,0 0 0 1px #303030 inset,0 .5px 0 1.5px rgba(255,255,255,.25) inset}
   .upd{color:var(--mute);font-size:12px}
@@ -54,7 +54,9 @@
     </div>
     <div class="ctl">
       <span class="upd" id="upd"></span>
+      <select id="periodo" aria-label="Período"><option value="hoje">Hoje</option><option value="ontem">Ontem</option><option value="7">Últimos 7 dias</option><option value="15">Últimos 15 dias</option><option value="30">Últimos 30 dias</option><option value="mes" selected>Mês</option><option value="ano">Ano inteiro</option></select>
       <select id="mes" aria-label="Mês"></select>
+      <select id="ano" aria-label="Ano"></select>
       <button id="atualizar">Atualizar</button>
     </div>
   </div>
@@ -79,7 +81,7 @@
   <details>
     <summary>Como os números são calculados</summary>
     <p>Faturamento = produtos com desconto + frete cobrado, menos reembolsos. Lucro bruto = faturamento − frete − CMV. Margem de contribuição = lucro bruto − taxa do Mercado Pago (3,98% cartão, 0,99% Pix) − taxa da Shopify (2%, plano Basic). Imposto não está descontado.</p>
-    <p>CMV = custo por item × unidades vendidas, tirando as devolvidas. Cancelamento = pedido cancelado. Devolução = item reembolsado que voltou ao estoque. Reembolso = dinheiro devolvido sem o produto voltar. Cada caso entra em um só grupo, no mês do pedido. Atualiza sozinho a cada minuto.</p>
+    <p>CMV = custo por item × unidades vendidas, tirando as devolvidas. Cancelamento = pedido cancelado. Devolução = item reembolsado que voltou ao estoque. Reembolso = dinheiro devolvido sem o produto voltar. Cada caso entra em um só grupo, na data do pedido. Atualiza sozinho a cada minuto.</p>
   </details>
 </div>
 
@@ -88,7 +90,10 @@ const TAXA_CARTAO = 0.0398, TAXA_PIX = 0.0099, TAXA_SHOPIFY = 0.02;
 const $ = (id) => document.getElementById(id);
 const brl = (v) => v === null || v === undefined ? '—' : Number(v).toLocaleString('pt-BR', {style: 'currency', currency: 'BRL'});
 const pct = (v) => v === null || v === undefined || !isFinite(v) ? '—' : (v * 100).toFixed(1).replace('.', ',') + '%';
-const mesLocal = (iso) => new Date(Date.parse(iso) - 3 * 3600e3).toISOString().slice(0, 7);
+const diaLocal = (iso) => new Date(Date.parse(iso) - 3 * 3600e3).toISOString().slice(0, 10);
+const mesLocal = (iso) => diaLocal(iso).slice(0, 7);
+const hoje = () => diaLocal(new Date().toISOString());
+const diasAtras = (n) => diaLocal(new Date(Date.now() - n * 864e5).toISOString());
 const mesAtual = () => mesLocal(new Date().toISOString());
 const NOMES = ['Jan','Fev','Mar','Abr','Mai','Jun','Jul','Ago','Set','Out','Nov','Dez'];
 
@@ -126,7 +131,7 @@ async function buscar() {
       }
       const cu = i.variant && i.variant.inventoryItem && i.variant.inventoryItem.unitCost;
       rows.push({
-        pedido: o.name, mes: mesLocal(o.createdAt), cancelado: !!o.cancelledAt, pix: /pix/i.test(gw),
+        pedido: o.name, dia: diaLocal(o.createdAt), mes: mesLocal(o.createdAt), cancelado: !!o.cancelledAt, pix: /pix/i.test(gw),
         total: Number(o.totalPriceSet.shopMoney.amount), frete: Number(o.totalShippingPriceSet.shopMoney.amount), soma,
         id: p.id || i.title, nome: p.title || i.title,
         img: (i.image && i.image.url) || (p.featuredMedia && p.featuredMedia.preview && p.featuredMedia.preview.image && p.featuredMedia.preview.image.url) || '',
@@ -150,8 +155,15 @@ function prodCell(tr, nome, img, aviso) {
 const sinal = (v) => v > 0 ? 'pos' : (v < 0 ? 'neg' : '');
 
 function desenhar() {
-  const mes = $('mes').value || mesAtual();
-  const doMes = LINHAS.filter((r) => r.mes === mes);
+  const per = $('periodo').value, ano = $('ano').value, mm = $('mes').value;
+  $('mes').hidden = per !== 'mes'; $('ano').hidden = per !== 'mes' && per !== 'ano';
+  let ini, fim, rotulo;
+  if (per === 'hoje') { ini = fim = hoje(); rotulo = 'Hoje'; }
+  else if (per === 'ontem') { ini = fim = diasAtras(1); rotulo = 'Ontem'; }
+  else if (per === 'ano') { ini = ano + '-01-01'; fim = ano + '-12-31'; rotulo = 'Em ' + ano; }
+  else if (per === 'mes') { ini = ano + '-' + mm + '-01'; fim = ano + '-' + mm + '-31'; rotulo = 'Em ' + NOMES[Number(mm) - 1] + '/' + ano; }
+  else { const n = Number(per); ini = diasAtras(n - 1); fim = hoje(); rotulo = 'Nos últimos ' + n + ' dias'; }
+  const doMes = LINHAS.filter((r) => r.dia >= ini && r.dia <= fim);
   const P = {}, L = {};
   const pedidos = new Set();
   for (const r of doMes) {
@@ -182,7 +194,7 @@ function desenhar() {
   const top = perdas.slice().sort((a, b) => (b.du + b.cu) - (a.du + a.cu))[0];
   const semCusto = rows.filter((p) => p.semCusto).length;
 
-  $('lead').textContent = `No mês, a loja faturou ${brl(T.fat)} em ${pedidos.size} pedido(s), com margem de contribuição de ${brl(T.mc)} (${pct(T.mc / T.fat)}).`;
+  $('lead').textContent = `${rotulo}, a loja faturou ${brl(T.fat)} em ${pedidos.size} pedido(s), com margem de contribuição de ${brl(T.mc)} (${pct(T.mc / T.fat)}).`;
 
   const k = [
     ['Faturamento', brl(T.fat), 'produtos + frete − reembolsos'],
@@ -207,7 +219,7 @@ function desenhar() {
     c.append(a, b, d); return c;
   }));
 
-  if (!rows.length) { const tr = document.createElement('tr'); const td = document.createElement('td'); td.colSpan = 13; td.className = 'empty'; td.textContent = 'Nenhuma venda neste mês.'; tr.append(td); $('tb').replaceChildren(tr); $('tf').replaceChildren(); }
+  if (!rows.length) { const tr = document.createElement('tr'); const td = document.createElement('td'); td.colSpan = 13; td.className = 'empty'; td.textContent = 'Nenhuma venda neste período.'; tr.append(td); $('tb').replaceChildren(tr); $('tf').replaceChildren(); }
   else {
     $('tb').replaceChildren(...rows.map((p) => {
       const tr = document.createElement('tr');
@@ -227,16 +239,19 @@ function desenhar() {
     if (!itens.length) { const tr = document.createElement('tr'); const td = document.createElement('td'); td.colSpan = 3; td.className = 'empty'; td.textContent = msg; tr.append(td); $(tbId).replaceChildren(tr); return; }
     $(tbId).replaceChildren(...itens.map((q) => { const tr = document.createElement('tr'); prodCell(tr, q.nome, q.img); cell(tr, String(q[un])); cell(tr, brl(q[val])); return tr; }));
   };
-  lista('tc', 'cu', 'cv', 'Nenhum cancelamento neste mês.');
-  lista('td', 'du', 'dv', 'Nenhuma devolução neste mês.');
-  lista('tr', 'ru', 'rv', 'Nenhum reembolso neste mês.');
+  lista('tc', 'cu', 'cv', 'Nenhum cancelamento neste período.');
+  lista('td', 'du', 'dv', 'Nenhuma devolução neste período.');
+  lista('tr', 'ru', 'rv', 'Nenhum reembolso neste período.');
 }
 
 function meses() {
-  const sel = $('mes'); const atual = sel.value || mesAtual();
-  const set = [...new Set([mesAtual(), ...LINHAS.map((r) => r.mes)])].sort().reverse();
-  sel.replaceChildren(...set.map((m) => new Option(NOMES[Number(m.slice(5, 7)) - 1] + '/' + m.slice(0, 4) + (m === mesAtual() ? ' (este mês)' : ''), m)));
-  sel.value = set.includes(atual) ? atual : mesAtual();
+  const selA = $('ano'), selM = $('mes');
+  const anoSel = selA.value || hoje().slice(0, 4), mesSel = selM.value || hoje().slice(5, 7);
+  const anos = [...new Set([hoje().slice(0, 4), ...LINHAS.map((r) => r.dia.slice(0, 4))])].sort().reverse();
+  selA.replaceChildren(...anos.map((a) => new Option(a, a)));
+  selA.value = anos.includes(anoSel) ? anoSel : anos[0];
+  if (!selM.options.length) selM.replaceChildren(...NOMES.map((n, i) => new Option(n, String(i + 1).padStart(2, '0'))));
+  selM.value = mesSel;
 }
 
 async function carregar() {
@@ -249,7 +264,7 @@ async function carregar() {
     const d = document.createElement('div'); d.className = 'err'; d.textContent = 'Não foi possível carregar os pedidos: ' + e.message; $('erro').replaceChildren(d);
   }
 }
-$('mes').addEventListener('change', desenhar);
+['periodo', 'mes', 'ano'].forEach((id) => $(id).addEventListener('change', desenhar));
 $('atualizar').addEventListener('click', carregar);
 carregar();
 setInterval(() => { if (!document.hidden) carregar(); }, 60000);
