@@ -5,111 +5,73 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="shopify-api-key" content="2c938254915d7ab5ac0d912c6ba8b5cb">
 <script src="https://cdn.shopify.com/shopifycloud/app-bridge.js"></script>
+<script src="https://cdn.shopify.com/shopifycloud/polaris.js"></script>
 <title>DASHBOARD</title>
-<link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=Inter:wght@450;550;650&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
 <style>
-  :root{--bg:#f1f1f1;--card:#fff;--ink:#303030;--mute:#616161;--line:#ebebeb;--ok:#29845a;--bad:#c70a24;--warn:#b28400;--btn:#303030}
-  *{box-sizing:border-box}
-  body{margin:0;background:var(--bg);color:var(--ink);font:450 13px/20px Inter,-apple-system,BlinkMacSystemFont,"San Francisco","Segoe UI",Roboto,"Helvetica Neue",sans-serif;-webkit-font-smoothing:antialiased;font-feature-settings:"calt" 0}
-  .vrow{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:8px}
-  .vrow .v{margin-top:0}
-  .trend{display:inline-flex;align-items:center;gap:2px;font-size:12px;font-weight:550;padding:2px 6px;border-radius:8px;white-space:nowrap}
-  .trend.up{background:#cdfee1;color:#0c5132}
-  .trend.down{background:#fedad9;color:#8e0b21}
-  .trend.flat{background:#ebebeb;color:#616161}
-  .page{max-width:1200px;margin:0 auto;padding:20px 16px 40px}
-  .head{display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between;margin-bottom:16px}
-  h1{margin:0;font-size:20px;line-height:24px;font-weight:650}
-  .lead{margin:4px 0 0;color:var(--mute)}
-  .lead b{color:var(--ink)}
-  .ctl{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
-  .imp{display:flex;align-items:center;gap:4px;color:var(--mute)}
-  .imp input{width:64px;font:inherit;padding:6px 8px;border:1px solid #8a8a8a;border-radius:8px}
-  select{font:inherit;padding:6px 28px 6px 10px;border:1px solid #8a8a8a;border-radius:8px;background:#fff;appearance:auto}
-  button{font:inherit;font-weight:550;padding:6px 12px;border-radius:8px;border:0;background:var(--btn);color:#fff;cursor:pointer;box-shadow:0 -1px 0 1px rgba(0,0,0,.8) inset,0 0 0 1px #303030 inset,0 .5px 0 1.5px rgba(255,255,255,.25) inset}
-  .upd{color:var(--mute);font-size:12px}
-  .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:12px;margin-bottom:16px}
-  .card{background:var(--card);border-radius:12px;box-shadow:0 1px 0 0 rgba(26,26,26,.07),0 0 0 1px rgba(0,0,0,.04);padding:16px}
-  .card .l{font-weight:550;color:var(--ink);border-bottom:1px dashed #b5b5b5;display:inline-block}
-  .card .v{font-size:20px;line-height:24px;font-weight:650;margin-top:8px;font-variant-numeric:tabular-nums}
-  .card .s{font-size:12px;color:var(--mute);margin-top:2px}
-  .sec{margin:20px 0 8px;font-size:14px;font-weight:650}
-  .pos{color:var(--ok)} .neg{color:var(--bad)} .warn{color:var(--warn)}
-  .box{background:var(--card);border-radius:12px;box-shadow:0 1px 0 0 rgba(26,26,26,.07),0 0 0 1px rgba(0,0,0,.04);overflow:hidden;margin-bottom:16px}
-  .box h2{margin:0;padding:12px 16px;font-size:14px;font-weight:650}
-  .scroll{overflow-x:auto}
-  table{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums}
-  th,td{padding:8px 12px;border-top:1px solid var(--line);text-align:right;white-space:nowrap}
-  th{background:#f7f7f7;color:var(--mute);font-weight:550;font-size:12px}
-  th:first-child,td:first-child{text-align:left;white-space:normal}
-  .prod{display:flex;align-items:center;gap:10px;min-width:220px}
-  .prod img,.prod .ph{width:40px;height:40px;border-radius:8px;object-fit:cover;background:#e3e3e3;flex:none;border:1px solid var(--line)}
-  .prod small{display:block;color:var(--warn)}
-  tfoot td{font-weight:650;background:#fafafa}
-  .empty{padding:16px;color:var(--mute)}
-  .three{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:12px}
-  .three .box{margin:0}
-  .donuts{display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:12px;margin-bottom:16px}
-  .donuts .box{margin:0}
-  .dn{display:flex;flex-wrap:wrap;align-items:center;gap:16px;padding:4px 16px 16px}
+  body{margin:0}
+  .kpi .l{color:#616161;font-size:13px}
+  .kpi .v{font-size:24px;line-height:32px;font-weight:650;font-variant-numeric:tabular-nums;margin:4px 0}
+  .kpi .s{font-size:12px;line-height:16px;color:#616161}
+  .kpi .v.small{font-size:15px;line-height:22px}
+  .pos{color:#29845a} .neg{color:#c70a24} .warn{color:#8a6116}
+  .num{font-variant-numeric:tabular-nums;white-space:nowrap}
+  .dn{display:flex;flex-wrap:wrap;align-items:center;gap:16px}
   .dn svg{flex:none}
-  .leg{flex:1;min-width:180px;display:flex;flex-direction:column;gap:6px}
+  .leg{flex:1;min-width:180px;display:flex;flex-direction:column;gap:6px;font-size:13px}
   .leg div{display:flex;align-items:center;gap:8px;font-variant-numeric:tabular-nums}
   .leg i{width:10px;height:10px;border-radius:3px;flex:none}
   .leg span{flex:1}
-  .leg b{font-weight:550}
-  .leg em{font-style:normal;color:var(--mute);width:52px;text-align:right}
-  details{color:var(--mute);font-size:12px;margin-top:16px}
+  .leg b{font-weight:600}
+  .leg em{font-style:normal;color:#616161;width:52px;text-align:right}
+  .prod{display:flex;align-items:center;gap:10px;min-width:200px}
+  .prod small{display:block;color:#8a6116}
+  .tot{font-weight:650}
+  details{color:#616161;font-size:12px}
   details summary{cursor:pointer}
-  .err{background:#fee8eb;color:#8e0b21;border-radius:12px;padding:12px 16px;margin-bottom:16px}
 </style>
 </head>
 <body>
-<div class="page">
-  <div class="head">
-    <div>
-      <h1>DASHBOARD</h1>
-      <p class="lead" id="lead">Carregando…</p>
-    </div>
-    <div class="ctl">
-      <span class="upd" id="upd"></span>
-      <select id="periodo" aria-label="Período"><option value="hoje">Hoje</option><option value="ontem">Ontem</option><option value="7">Últimos 7 dias</option><option value="15">Últimos 15 dias</option><option value="30">Últimos 30 dias</option><option value="mes" selected>Mês</option><option value="ano">Ano inteiro</option></select>
-      <select id="mes" aria-label="Mês"></select>
-      <select id="ano" aria-label="Ano"></select>
-      <label class="imp">Imposto <input id="imposto" type="number" min="0" max="99" step="0.01" inputmode="decimal"> %</label>
-      <button id="atualizar">Atualizar</button>
-    </div>
-  </div>
+<s-page heading="DASHBOARD">
+  <s-section>
+    <s-stack gap="base">
+      <s-text id="lead">Carregando…</s-text>
+      <s-grid gridTemplateColumns="repeat(auto-fit, minmax(140px, 1fr))" gap="base" alignItems="end">
+        <s-select id="periodo" label="Período" value="mes">
+          <s-option value="hoje">Hoje</s-option><s-option value="ontem">Ontem</s-option><s-option value="7">Últimos 7 dias</s-option>
+          <s-option value="15">Últimos 15 dias</s-option><s-option value="30">Últimos 30 dias</s-option><s-option value="mes">Mês</s-option><s-option value="ano">Ano inteiro</s-option>
+        </s-select>
+        <s-select id="mes" label="Mês"></s-select>
+        <s-select id="ano" label="Ano"></s-select>
+        <s-number-field id="imposto" label="Imposto (Simples)" suffix="%" min="0" max="99" step="0.01"></s-number-field>
+        <s-stack gap="small-200"><s-button id="atualizar" variant="primary">Atualizar</s-button><s-text id="upd" color="subdued"></s-text></s-stack>
+      </s-grid>
+    </s-stack>
+  </s-section>
   <div id="erro"></div>
 
-  <div class="grid" id="kpis"></div>
+  <s-grid id="kpis" gridTemplateColumns="repeat(auto-fill, minmax(200px, 1fr))" gap="base"></s-grid>
 
-  <div class="donuts">
-    <div class="box"><h2>Para onde vai o faturamento</h2><div class="dn" id="dn1"></div></div>
-    <div class="box"><h2>Vendas, cancelamentos, devoluções e reembolsos</h2><div class="dn" id="dn2"></div></div>
-  </div>
+  <s-grid gridTemplateColumns="repeat(auto-fit, minmax(320px, 1fr))" gap="base">
+    <s-section heading="Para onde vai o faturamento"><div class="dn" id="dn1"></div></s-section>
+    <s-section heading="Vendas, cancelamentos, devoluções e reembolsos"><div class="dn" id="dn2"></div></s-section>
+  </s-grid>
 
-  <div class="box">
-    <h2>Vendas por produto</h2>
-    <div class="scroll"><table style="min-width:1480px">
-      <thead><tr><th>Produto</th><th>Unid.</th><th>Faturamento</th><th>Desconto</th><th>Frete</th><th>Taxa Mercado Pago</th><th>Taxa Shopify</th><th>Imposto</th><th>Custo unit.</th><th>CMV</th><th>Lucro bruto</th><th>Margem contrib. %</th><th>Lucro líquido</th><th>Margem líquida %</th></tr></thead>
-      <tbody id="tb"></tbody><tfoot id="tf"></tfoot>
-    </table></div>
-  </div>
+  <s-section heading="Vendas por produto" padding="base"><div id="tbprod"></div></s-section>
 
-  <div class="three">
-    <div class="box"><h2>Cancelamentos</h2><div class="scroll"><table><thead><tr><th>Produto</th><th>Unidades</th><th>Valor</th></tr></thead><tbody id="tc"></tbody></table></div></div>
-    <div class="box"><h2>Devoluções</h2><div class="scroll"><table><thead><tr><th>Produto</th><th>Unidades</th><th>Valor</th></tr></thead><tbody id="td"></tbody></table></div></div>
-    <div class="box"><h2>Reembolsos</h2><div class="scroll"><table><thead><tr><th>Produto</th><th>Unidades</th><th>Valor</th></tr></thead><tbody id="tr"></tbody></table></div></div>
-  </div>
+  <s-grid gridTemplateColumns="repeat(auto-fit, minmax(300px, 1fr))" gap="base">
+    <s-section heading="Cancelamentos"><div id="tc"></div></s-section>
+    <s-section heading="Devoluções"><div id="td"></div></s-section>
+    <s-section heading="Reembolsos"><div id="tr"></div></s-section>
+  </s-grid>
 
+  <s-section>
   <details>
     <summary>Como os números são calculados</summary>
-    <p>Faturamento = produtos com desconto + frete cobrado, menos reembolsos. Frete: o cliente paga junto no total do pedido e você repassa aos Correios, por isso entra no faturamento e sai no lucro bruto. Lucro bruto = faturamento − frete − CMV; margem de contribuição = lucro bruto ÷ faturamento. Lucro líquido = lucro bruto − taxa do Mercado Pago (3,98% cartão, 0,99% Pix) − taxa da Shopify (2%, plano Basic) − imposto do Simples; margem líquida = lucro líquido ÷ faturamento. Imposto: calculado só sobre o valor dos produtos, sem o frete. Alíquota: campo Imposto, no topo ( começa em 10%, igual à sua tabela de precificação, e fica salva neste navegador).</p>
-    <p>CMV = custo por item × unidades vendidas, tirando as devolvidas. Cancelamento = pedido cancelado. Devolução = item reembolsado que voltou ao estoque. Reembolso = dinheiro devolvido sem o produto voltar. Cada caso entra em um só grupo, na data do pedido. Atualiza sozinho a cada minuto.</p>
+    <p>Faturamento = produtos com desconto + frete cobrado do cliente, menos reembolsos. Frete Correios = preço do seu contrato para o peso e o CEP de cada pedido (quando não dá para calcular, usa o frete cobrado). Lucro bruto = faturamento − frete Correios − CMV; margem de contribuição = lucro bruto ÷ faturamento. Lucro líquido = lucro bruto − taxa real do Mercado Pago − taxa da Shopify (2%, plano Basic) − imposto; margem líquida = lucro líquido ÷ faturamento. Imposto: só sobre os produtos, sem o frete; a alíquota fica salva na loja.</p>
+    <p>CMV = custo por item × unidades vendidas, tirando as devolvidas. Cancelamento = pedido cancelado. Devolução = item reembolsado que voltou ao estoque. Reembolso = dinheiro devolvido sem o produto voltar. Atualiza sozinho a cada minuto.</p>
   </details>
-</div>
-
+  </s-section>
+</s-page>
 <script>
 const TAXA_CARTAO = 0.0398, TAXA_PIX = 0.0099, TAXA_SHOPIFY = 0.02;
 // Conector (Google Apps Script) que busca a taxa real no Mercado Pago
@@ -356,9 +318,28 @@ function tendencia(atual, anterior, modo, bomSubir, prot) {
   return {seta: subiu ? '▲' : '▼', txt, cls: subiu === bomSubir ? 'up' : 'down', prot};
 }
 
+function el(tag, attrs, ...kids) { const e = document.createElement(tag); for (const k in (attrs || {})) { if (k === 'class') e.className = attrs[k]; else if (k === 'text') e.textContent = attrs[k]; else e.setAttribute(k, attrs[k]); } e.append(...kids.filter((x) => x !== null && x !== undefined)); return e; }
+function prodEl(nome, img, aviso) {
+  const th = el('s-thumbnail', {size: 'small', alt: '', src: /^https:\/\//.test(img || '') ? img : ''});
+  const t = el('span', {text: nome}); if (aviso) t.append(el('small', {text: aviso}));
+  return el('div', {class: 'prod'}, th, t);
+}
+function tabela(cabec, linhas, total, vazio) {
+  if (!linhas.length) return el('s-text', {color: 'subdued', text: vazio});
+  const hr = el('s-table-header-row', {}, ...cabec.map((h, i) => el('s-table-header', i === 0 ? {listSlot: 'primary'} : (i === cabec.length - 1 ? {listSlot: 'secondary', format: 'numeric'} : {format: 'numeric'}), h)));
+  const linha = (cells, cls) => el('s-table-row', {}, ...cells.map((c) => el('s-table-cell', {}, typeof c === 'string' ? el('span', {class: 'num ' + (cls || ''), text: c}) : c)));
+  const body = el('s-table-body', {}, ...linhas.map((l) => linha(l)), total ? linha(total, 'tot') : null);
+  return el('s-table', {}, hr, body);
+}
+function badge(tdn) {
+  if (!tdn) return null;
+  const tone = tdn.cls === 'up' ? 'success' : (tdn.cls === 'down' ? 'critical' : 'neutral');
+  return el('s-badge', {tone, icon: tdn.seta === '▲' ? 'arrow-up' : (tdn.seta === '▼' ? 'arrow-down' : '')}, tdn.txt);
+}
+
 function desenhar() {
   const per = $('periodo').value;
-  $('mes').hidden = per !== 'mes'; $('ano').hidden = per !== 'mes' && per !== 'ano';
+  $('mes').style.display = per === 'mes' ? '' : 'none'; $('ano').style.display = per === 'mes' || per === 'ano' ? '' : 'none';
   const pr = periodo(), rotulo = pr.rotulo;
   const {rows, T, perdas, S, pedidos} = calcular(pr.ini, pr.fim);
   const A = calcular(pr.pini, pr.pfim);
@@ -373,54 +354,42 @@ function desenhar() {
   const k = [
     ['Faturamento', brl(T.fat), 'produtos + frete − reembolsos', '', '', tr_('fat')],
     ['Unidades vendidas', T.un.toLocaleString('pt-BR'), rows.length + ' produto(s)', '', '', tr_('un')],
-    ['Frete pago aos Correios', brl(T.frete), 'cliente pagou ' + brl(T.freteC) + ' · ' + (T.freteC - T.frete >= 0 ? 'sobra ' : 'falta ') + brl(Math.abs(T.freteC - T.frete)) + (T.frReal ? ' · ' + T.frReal + ' pedido(s) com preço real do contrato' + (T.frEst ? ', ' + T.frEst + ' sem peso (usando o frete cobrado)' : '') : ' · usando o frete cobrado') + (FRETE_STATUS && FRETE_STATUS !== 'ok' ? ' · ' + FRETE_STATUS : ''), '', '', tr_('frete', 'rel', false)],
+    ['Frete cobrado do cliente', brl(T.freteC), 'pago pelo cliente no pedido', '', '', tr_('freteC')],
+    ['Frete Correios (contrato)', brl(T.frete), (T.freteC - T.frete >= 0 ? 'sobra ' : 'falta ') + brl(Math.abs(T.freteC - T.frete)) + (T.frReal ? ' · ' + T.frReal + ' pedido(s) com preço do contrato' + (T.frEst ? ', ' + T.frEst + ' usando o frete cobrado' : '') : ' · usando o frete cobrado') + (FRETE_STATUS && FRETE_STATUS !== 'ok' ? ' · ' + FRETE_STATUS : ''), T.freteC - T.frete < 0 ? 'neg' : '', '', tr_('frete', 'rel', false)],
     ['Taxa Mercado Pago', brl(T.tmp), T.mpEst === 0 && T.mpReal > 0 ? 'valor real cobrado pelo Mercado Pago' : (T.mpReal > 0 ? T.mpReal + ' pedido(s) com taxa real · ' + T.mpEst + ' estimado(s)' : 'estimativa: cartão 3,98% · Pix 0,99%') + (MP_STATUS && MP_STATUS !== 'ok' ? ' · ' + MP_STATUS : ''), '', '', tr_('tmp', 'rel', false)],
     ['Taxa Shopify', brl(T.tsh), '2% por venda (plano Basic)', '', '', tr_('tsh', 'rel', false)],
-    ['Imposto (Simples)', brl(T.imp), (IMPOSTO * 100).toFixed(2).replace('.', ',').replace(/,00$/, '') + '% sobre os produtos (sem frete) · altere no campo Imposto', '', '', tr_('imp', 'rel', false)],
+    ['Imposto (Simples)', brl(T.imp), (IMPOSTO * 100).toFixed(2).replace('.', ',').replace(/,00$/, '') + '% sobre os produtos (sem frete)', '', '', tr_('imp', 'rel', false)],
     ['CMV total', brl(T.cmv), pct(T.cmv / T.fat) + ' do faturamento' + (semCusto ? ` · ${semCusto} produto(s) sem custo` : ''), semCusto ? 'warn' : '', '', tr_('cmv', 'rel', false)],
-    ['Lucro bruto', brl(T.lb), 'faturamento − frete − CMV', '', sinal(T.lb), tr_('lb')],
+    ['Lucro bruto', brl(T.lb), 'faturamento − frete Correios − CMV', '', sinal(T.lb), tr_('lb')],
     ['Margem de contribuição', pct(T.mcp), 'lucro bruto ÷ faturamento', '', sinal(T.lb), tr_('mcp', 'pp')],
-    ['Lucro líquido', brl(T.ll), 'o que sobra depois de CMV, frete, taxas e imposto', '', sinal(T.ll), tr_('ll')],
+    ['Lucro líquido', brl(T.ll), 'depois de CMV, frete, taxas e imposto', '', sinal(T.ll), tr_('ll')],
     ['Margem líquida', pct(T.mlp), 'lucro líquido ÷ faturamento', '', sinal(T.ll), tr_('mlp', 'pp')],
     ['Cancelamentos', brl(S.cv), S.cu + ' unidade(s)', '', '', ts_('cv')],
     ['Devoluções', brl(S.dv), S.du + ' unidade(s)', '', '', ts_('dv')],
     ['Reembolsos', brl(S.rv), S.ru + ' unidade(s) · sem o produto voltar', '', '', ts_('rv')],
     ['Mais devolução/cancelamento', top && (top.du + top.cu) ? top.nome : 'nenhum', '']
   ];
-  $('kpis').replaceChildren(...k.map(([l, v, s, sc, vc, tdn]) => {
-    const c = document.createElement('div'); c.className = 'card';
-    const a = document.createElement('div'); a.className = 'l'; a.textContent = l;
-    const row = document.createElement('div'); row.className = 'vrow';
-    const b = document.createElement('div'); b.className = 'v ' + (vc || ''); b.textContent = v; row.append(b);
-    if (tdn) { const bd = document.createElement('span'); bd.className = 'trend ' + tdn.cls; bd.textContent = tdn.seta + ' ' + tdn.txt; bd.title = 'comparado com ' + tdn.prot; row.append(bd); }
-    if (l.startsWith('Mais')) { b.style.fontSize = '14px'; b.style.lineHeight = '20px'; }
-    const d = document.createElement('div'); d.className = 's ' + (sc || ''); d.textContent = s;
-    c.append(a, row, d);
-    if (tdn) { const cmp = document.createElement('div'); cmp.className = 's'; cmp.textContent = 'vs ' + tdn.prot; c.append(cmp); }
-    return c;
+  $('kpis').replaceChildren(...k.map(([l, v, sub, sc, vc, tdn]) => {
+    const box = el('div', {class: 'kpi'},
+      el('div', {class: 'l', text: l}),
+      el('div', {class: 'v ' + (vc || '') + (l.startsWith('Mais') ? ' small' : ''), text: v}),
+      el('s-stack', {direction: 'inline', gap: 'small-200', alignItems: 'center'}, badge(tdn), tdn ? el('span', {class: 's', text: 'vs ' + tdn.prot}) : null),
+      sub ? el('div', {class: 's ' + (sc || ''), text: sub}) : null);
+    return el('s-section', {}, box);
   }));
 
-  if (!rows.length) { const tr = document.createElement('tr'); const td = document.createElement('td'); td.colSpan = 14; td.className = 'empty'; td.textContent = 'Nenhuma venda neste período.'; tr.append(td); $('tb').replaceChildren(tr); $('tf').replaceChildren(); }
-  else {
-    $('tb').replaceChildren(...rows.map((p) => {
-      const tr = document.createElement('tr');
-      prodCell(tr, p.nome, p.img, p.semCusto ? 'sem custo cadastrado' : '');
-      cell(tr, String(p.un)); cell(tr, brl(p.fat)); cell(tr, brl(p.desc)); cell(tr, brl(p.frete)); cell(tr, brl(p.tmp)); cell(tr, brl(p.tsh)); cell(tr, brl(p.imp));
-      cell(tr, p.semCusto || !p.un ? '—' : brl(p.cmv / p.un)); cell(tr, brl(p.cmv));
-      cell(tr, brl(p.lb), sinal(p.lb)); cell(tr, pct(p.lb / p.fat), sinal(p.lb)); cell(tr, brl(p.ll), sinal(p.ll)); cell(tr, pct(p.ll / p.fat), sinal(p.ll));
-      return tr;
-    }));
-    const tr = document.createElement('tr');
-    cell(tr, 'Total'); cell(tr, String(T.un)); cell(tr, brl(T.fat)); cell(tr, brl(T.desc)); cell(tr, brl(T.frete)); cell(tr, brl(T.tmp)); cell(tr, brl(T.tsh)); cell(tr, brl(T.imp)); cell(tr, '—'); cell(tr, brl(T.cmv)); cell(tr, brl(T.lb)); cell(tr, pct(T.lb / T.fat)); cell(tr, brl(T.ll)); cell(tr, pct(T.ll / T.fat));
-    $('tf').replaceChildren(tr);
-  }
+  $('tbprod').replaceChildren(tabela(
+    ['Produto', 'Unid.', 'Faturamento', 'Desconto', 'Frete cobrado', 'Frete Correios (contrato)', 'Taxa Mercado Pago', 'Taxa Shopify', 'Imposto', 'Custo unit.', 'CMV', 'Lucro bruto', 'Margem contrib.', 'Margem líquida', 'Lucro líquido'],
+    rows.map((p) => [prodEl(p.nome, p.img, p.semCusto ? 'sem custo cadastrado' : ''), String(p.un), brl(p.fat), brl(p.desc), brl(p.freteC), brl(p.frete), brl(p.tmp), brl(p.tsh), brl(p.imp), p.semCusto || !p.un ? '—' : brl(p.cmv / p.un), brl(p.cmv),
+      el('span', {class: 'num ' + sinal(p.lb), text: brl(p.lb)}), el('span', {class: 'num ' + sinal(p.lb), text: pct(p.lb / p.fat)}), el('span', {class: 'num ' + sinal(p.ll), text: pct(p.ll / p.fat)}), el('span', {class: 'num ' + sinal(p.ll), text: brl(p.ll)})]),
+    rows.length ? ['Total', String(T.un), brl(T.fat), brl(T.desc), brl(T.freteC), brl(T.frete), brl(T.tmp), brl(T.tsh), brl(T.imp), '—', brl(T.cmv), brl(T.lb), pct(T.lb / T.fat), pct(T.ll / T.fat), brl(T.ll)] : null,
+    'Nenhuma venda neste período.'));
 
-  const lista = (tbId, un, val, msg) => {
+  const lista = (id, un, val, msg) => {
     const itens = perdas.filter((q) => q[un] > 0).sort((a, b) => b[un] - a[un]);
-    if (!itens.length) { const tr = document.createElement('tr'); const td = document.createElement('td'); td.colSpan = 3; td.className = 'empty'; td.textContent = msg; tr.append(td); $(tbId).replaceChildren(tr); return; }
-    $(tbId).replaceChildren(...itens.map((q) => { const tr = document.createElement('tr'); prodCell(tr, q.nome, q.img); cell(tr, String(q[un])); cell(tr, brl(q[val])); return tr; }));
+    $(id).replaceChildren(tabela(['Produto', 'Unidades', 'Valor'], itens.map((q) => [prodEl(q.nome, q.img), String(q[un]), brl(q[val])]), null, msg));
   };
-  donut('dn1', [['CMV (custo)', T.cmv, '#8051ff'], ['Frete', T.frete, '#0094d5'], ['Taxa Mercado Pago', T.tmp, '#e8a200'], ['Taxa Shopify', T.tsh, '#29845a'], ['Imposto', T.imp, '#c70a24'], ['Lucro líquido', Math.max(T.ll, 0), '#303030']], 'Faturamento', T.fat);
+  donut('dn1', [['CMV (custo)', T.cmv, '#8051ff'], ['Frete Correios', T.frete, '#0094d5'], ['Taxa Mercado Pago', T.tmp, '#e8a200'], ['Taxa Shopify', T.tsh, '#29845a'], ['Imposto', T.imp, '#c70a24'], ['Lucro líquido', Math.max(T.ll, 0), '#303030']], 'Faturamento', T.fat);
   donut('dn2', [['Vendas (faturamento)', T.fat, '#29845a'], ['Cancelamentos', S.cv, '#c70a24'], ['Devoluções', S.dv, '#e8a200'], ['Reembolsos', S.rv, '#0094d5']], 'Total', T.fat + S.cv + S.dv + S.rv);
   lista('tc', 'cu', 'cv', 'Nenhum cancelamento neste período.');
   lista('td', 'du', 'dv', 'Nenhuma devolução neste período.');
@@ -455,14 +424,16 @@ function donut(id, parts, centro, total) {
   $(id).replaceChildren(svg, leg);
 }
 
+function opcoes(sel, pares) { sel.replaceChildren(...pares.map(([v, t]) => el('s-option', {value: v}, t))); }
+let MES_SEL = null, ANO_SEL = null;
 function meses() {
   const selA = $('ano'), selM = $('mes');
-  const anoSel = selA.value || hoje().slice(0, 4), mesSel = selM.value || hoje().slice(5, 7);
+  const anoSel = ANO_SEL || selA.value || hoje().slice(0, 4), mesSel = MES_SEL || selM.value || hoje().slice(5, 7);
   const anos = [...new Set([hoje().slice(0, 4), ...LINHAS.map((r) => r.dia.slice(0, 4))])].sort().reverse();
-  selA.replaceChildren(...anos.map((a) => new Option(a, a)));
-  selA.value = anos.includes(anoSel) ? anoSel : anos[0];
-  if (!selM.options.length) selM.replaceChildren(...NOMES.map((n, i) => new Option(n, String(i + 1).padStart(2, '0'))));
-  selM.value = mesSel;
+  opcoes(selA, anos.map((a) => [a, a]));
+  if (!selM.querySelector('s-option')) opcoes(selM, NOMES.map((n, i) => [String(i + 1).padStart(2, '0'), n]));
+  ANO_SEL = anos.includes(anoSel) ? anoSel : anos[0]; MES_SEL = mesSel;
+  selA.value = ANO_SEL; selM.value = MES_SEL;
 }
 
 async function carregar() {
@@ -475,10 +446,12 @@ async function carregar() {
     extras().then(desenhar).catch(() => {});
     $('upd').textContent = 'Atualizado às ' + new Date().toLocaleTimeString('pt-BR', {hour: '2-digit', minute: '2-digit'});
   } catch (e) {
-    const d = document.createElement('div'); d.className = 'err'; d.textContent = 'Não foi possível carregar os pedidos: ' + e.message; $('erro').replaceChildren(d);
+    $('erro').replaceChildren(el('s-banner', {tone: 'critical', heading: 'Não foi possível carregar os pedidos'}, e.message));
   }
 }
-['periodo', 'mes', 'ano'].forEach((id) => $(id).addEventListener('change', desenhar));
+$('periodo').addEventListener('change', desenhar);
+$('mes').addEventListener('change', () => { MES_SEL = $('mes').value; desenhar(); });
+$('ano').addEventListener('change', () => { ANO_SEL = $('ano').value; desenhar(); });
 $('imposto').value = String(Math.round(IMPOSTO * 10000) / 100);
 $('imposto').addEventListener('change', () => { const v = parseFloat(String($('imposto').value).replace(',', '.')); if (!isFinite(v) || v < 0 || v >= 100) { $('imposto').value = String(Math.round(IMPOSTO * 10000) / 100); return; } IMPOSTO = v / 100; try { localStorage.setItem('pg_imposto', String(v)); } catch (e) {} desenhar(); salvarImposto(v); });
 $('atualizar').addEventListener('click', carregar);
