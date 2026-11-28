@@ -1,0 +1,72 @@
+// Conector Prime Gringos: busca no Mercado Pago a taxa REAL de cada venda
+// e entrega para o DASHBOARD da Shopify.
+//
+// Configuração (Projeto → Configurações do projeto → Propriedades do script):
+//   MP_TOKEN        = Access Token de PRODUÇÃO do Mercado Pago (APP_USR-...)
+//   SHOPIFY_SECRET  = Chave secreta (client secret) do app DASHBOARD na Shopify
+// Ninguém além de você vê esses valores.
+
+const LOJA = 'https://93hecb-x2.myshopify.com';
+const CLIENT_ID = '2c938254915d7ab5ac0d912c6ba8b5cb';
+
+function doGet(e) {
+  try {
+    verificarSessao(e.parameter.t);
+    const ini = e.parameter.ini, fim = e.parameter.fim;
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(ini || '') || !/^\d{4}-\d{2}-\d{2}$/.test(fim || '')) throw new Error('período inválido');
+    return saida({ok: true, pagamentos: pagamentosMP(ini, fim)});
+  } catch (err) {
+    return saida({ok: false, erro: String(err && err.message || err)});
+  }
+}
+
+function saida(o) {
+  return ContentService.createTextOutput(JSON.stringify(o)).setMimeType(ContentService.MimeType.JSON);
+}
+
+function b64(s) {
+  s = s.replace(/-/g, '+').replace(/_/g, '/');
+  while (s.length % 4) s += '=';
+  return Utilities.newBlob(Utilities.base64Decode(s)).getDataAsString();
+}
+
+// Só aceita pedidos vindos do DASHBOARD aberto dentro da sua loja Shopify
+function verificarSessao(t) {
+  const segredo = PropertiesService.getScriptProperties().getProperty('SHOPIFY_SECRET');
+  if (!segredo) throw new Error('SHOPIFY_SECRET não configurado');
+  const partes = String(t || '').split('.');
+  if (partes.length !== 3) throw new Error('sessão ausente');
+  const assinatura = Utilities.base64EncodeWebSafe(Utilities.computeHmacSha256Signature(partes[0] + '.' + partes[1], segredo)).replace(/=+$/, '');
+  if (assinatura !== partes[2]) throw new Error('sessão inválida');
+  const p = JSON.parse(b64(partes[1]));
+  const agora = Date.now() / 1000;
+  if (p.aud !== CLIENT_ID || p.dest !== LOJA || p.exp < agora - 30 || p.nbf > agora + 30) throw new Error('sessão expirada');
+}
+
+function pagamentosMP(ini, fim) {
+  const token = PropertiesService.getScriptProperties().getProperty('MP_TOKEN');
+  if (!token) throw new Error('MP_TOKEN não configurado');
+  const out = [];
+  for (let offset = 0; offset < 2000; offset += 100) {
+    const url = 'https://api.mercadopago.com/v1/payments/search?sort=date_created&criteria=desc&range=date_created'
+      + '&begin_date=' + encodeURIComponent(ini + 'T00:00:00.000-03:00')
+      + '&end_date=' + encodeURIComponent(fim + 'T23:59:59.999-03:00')
+      + '&limit=100&offset=' + offset;
+    const r = UrlFetchApp.fetch(url, {headers: {Authorization: 'Bearer ' + token}, muteHttpExceptions: true});
+    if (r.getResponseCode() !== 200) throw new Error('Mercado Pago respondeu ' + r.getResponseCode());
+    const j = JSON.parse(r.getContentText());
+    for (const p of (j.results || [])) {
+      const taxa = (p.fee_details || []).filter((f) => f.fee_payer !== 'payer').reduce((a, f) => a + Number(f.amount || 0), 0);
+      out.push({
+        id: p.id, status: p.status, data: p.date_created, aprovado: p.date_approved,
+        valor: p.transaction_amount, reembolsado: p.transaction_amount_refunded || 0,
+        taxa: Math.round(taxa * 100) / 100,
+        liquido: p.transaction_details ? p.transaction_details.net_received_amount : null,
+        tipo: p.payment_type_id, metodo: p.payment_method_id, parcelas: p.installments,
+        ref: p.external_reference || '', descricao: p.description || ''
+      });
+    }
+    if (!j.results || j.results.length < 100) break;
+  }
+  return out;
+}

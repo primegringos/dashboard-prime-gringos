@@ -112,6 +112,9 @@
 
 <script>
 const TAXA_CARTAO = 0.0398, TAXA_PIX = 0.0099, TAXA_SHOPIFY = 0.02;
+// Conector (Google Apps Script) que busca a taxa real no Mercado Pago
+const CONECTOR = '';
+let MP_STATUS = '';
 let IMPOSTO = 0.10;
 try { const v = parseFloat(localStorage.getItem('pg_imposto')); if (isFinite(v) && v >= 0 && v < 100) IMPOSTO = v / 100; } catch (e) {}
 const $ = (id) => document.getElementById(id);
@@ -124,7 +127,7 @@ const diasAtras = (n) => diaLocal(new Date(Date.now() - n * 864e5).toISOString()
 const mesAtual = () => mesLocal(new Date().toISOString());
 const NOMES = ['Jan','Fev','Mar','Abr','Mai','Jun','Jul','Ago','Set','Out','Nov','Dez'];
 
-const Q = `query($after:String){ orders(first:100, after:$after, sortKey:CREATED_AT, reverse:true){ pageInfo{hasNextPage endCursor} nodes{ name createdAt cancelledAt paymentGatewayNames totalPriceSet{shopMoney{amount}} totalShippingPriceSet{shopMoney{amount}} refunds{ refundLineItems(first:50){ nodes{ quantity restockType subtotalSet{shopMoney{amount}} lineItem{ id } } } } lineItems(first:50){ nodes{ id title quantity originalTotalSet{shopMoney{amount}} discountedTotalSet{shopMoney{amount}} image{url(transform:{maxWidth:96,maxHeight:96})} product{ id title featuredMedia{ preview{ image{ url(transform:{maxWidth:96,maxHeight:96}) } } } } variant{ inventoryItem{ unitCost{amount} } } } } } } }`;
+const Q = `query($after:String){ orders(first:100, after:$after, sortKey:CREATED_AT, reverse:true){ pageInfo{hasNextPage endCursor} nodes{ name createdAt cancelledAt paymentGatewayNames totalPriceSet{shopMoney{amount}} totalShippingPriceSet{shopMoney{amount}} transactions{ kind status createdAt amountSet{shopMoney{amount}} paymentId } refunds{ refundLineItems(first:50){ nodes{ quantity restockType subtotalSet{shopMoney{amount}} lineItem{ id } } } } lineItems(first:50){ nodes{ id title quantity originalTotalSet{shopMoney{amount}} discountedTotalSet{shopMoney{amount}} image{url(transform:{maxWidth:96,maxHeight:96})} product{ id title featuredMedia{ preview{ image{ url(transform:{maxWidth:96,maxHeight:96}) } } } } variant{ inventoryItem{ unitCost{amount} } } } } } } }`;
 
 async function gql(query, variables) {
   const r = await fetch('shopify:admin/api/2026-10/graphql.json', {method: 'POST', body: JSON.stringify({query, variables})});
@@ -150,6 +153,32 @@ async function salvarImposto(v) {
   } catch (e) {}
 }
 
+// Busca no conector as taxas reais do Mercado Pago e liga cada pagamento ao pedido
+async function taxasReais(nodes) {
+  const mapa = new Map();
+  if (!CONECTOR || !nodes.length) { MP_STATUS = ''; return mapa; }
+  try {
+    const datas = nodes.map((o) => diaLocal(o.createdAt)).sort();
+    const t = await shopify.idToken();
+    const url = CONECTOR + '?t=' + encodeURIComponent(t) + '&ini=' + addDias(datas[0], -1) + '&fim=' + addDias(hoje(), 1);
+    const j = await (await fetch(url)).json();
+    if (!j.ok) throw new Error(j.erro || 'erro no conector');
+    const pags = j.pagamentos.filter((p) => p.status !== 'rejected' && p.status !== 'cancelled');
+    const usados = new Set();
+    for (const o of nodes) {
+      const num = o.name.replace('#', '');
+      const ids = (o.transactions || []).map((x) => x.paymentId).filter(Boolean);
+      const total = Number(o.totalPriceSet.shopMoney.amount), quando = Date.parse(o.createdAt);
+      let achou = pags.find((p) => !usados.has(p.id) && p.ref && (ids.includes(p.ref) || p.ref === num || p.ref === o.name || p.ref.endsWith('-' + num)));
+      if (!achou) achou = pags.filter((p) => !usados.has(p.id) && Math.abs(p.valor - total) < 0.01 && Math.abs(Date.parse(p.data) - quando) < 3 * 36e5)
+        .sort((a, b) => Math.abs(Date.parse(a.data) - quando) - Math.abs(Date.parse(b.data) - quando))[0];
+      if (achou) { usados.add(achou.id); mapa.set(o.name, achou.taxa); }
+    }
+    MP_STATUS = 'ok';
+  } catch (e) { MP_STATUS = 'Taxa real do Mercado Pago indisponível (' + e.message + '); usando estimativa.'; }
+  return mapa;
+}
+
 let LINHAS = [];
 async function buscar() {
   const nodes = []; let after = null;
@@ -159,6 +188,7 @@ async function buscar() {
     if (!d.orders.pageInfo.hasNextPage) break;
     after = d.orders.pageInfo.endCursor;
   }
+  const reais = await taxasReais(nodes);
   const rows = [];
   for (const o of nodes) {
     const gw = (o.paymentGatewayNames || []).join(' ');
@@ -180,7 +210,7 @@ async function buscar() {
         id: p.id || i.title, nome: p.title || i.title,
         img: (i.image && i.image.url) || (p.featuredMedia && p.featuredMedia.preview && p.featuredMedia.preview.image && p.featuredMedia.preview.image.url) || '',
         un: i.quantity, orig: Number(i.originalTotalSet.shopMoney.amount), val: Number(i.discountedTotalSet.shopMoney.amount),
-        cu: cu ? Number(cu.amount) : null, devUn, devVal, reUn, reVal
+        cu: cu ? Number(cu.amount) : null, devUn, devVal, reUn, reVal, taxaReal: reais.has(o.name) ? reais.get(o.name) : null
       });
     }
   }
@@ -217,7 +247,7 @@ function periodo() {
 function calcular(ini, fim) {
   const doMes = LINHAS.filter((r) => r.dia >= ini && r.dia <= fim);
   const P = {}, L = {};
-  const pedidos = new Set();
+  const pedidos = new Set(), mpReal = new Set(), mpEst = new Set();
   for (const r of doMes) {
     if (r.cancelado) {
       const q = L[r.id] || (L[r.id] = {nome: r.nome, img: r.img, cu: 0, cv: 0, du: 0, dv: 0, ru: 0, rv: 0});
@@ -235,7 +265,8 @@ function calcular(ini, fim) {
     p.fat += r.val + r.frete * parte - r.reVal;
     p.desc += r.orig - r.val;
     p.frete += r.frete * parte;
-    p.tmp += r.total * parte * (r.pix ? TAXA_PIX : TAXA_CARTAO);
+    p.tmp += r.taxaReal !== null ? r.taxaReal * parte : r.total * parte * (r.pix ? TAXA_PIX : TAXA_CARTAO);
+    (r.taxaReal !== null ? mpReal : mpEst).add(r.pedido);
     p.tsh += r.total * parte * TAXA_SHOPIFY;
     p.imp += (r.val - r.reVal) * IMPOSTO;
     if (r.cu === null) p.semCusto = true; else p.cmv += r.cu * unLiq;
@@ -245,6 +276,7 @@ function calcular(ini, fim) {
   T.mcp = T.fat ? T.lb / T.fat : null; T.mlp = T.fat ? T.ll / T.fat : null;
   const perdas = Object.values(L);
   const S = perdas.reduce((t, q) => { for (const k of ['cu','cv','du','dv','ru','rv']) t[k] += q[k]; return t; }, {cu:0,cv:0,du:0,dv:0,ru:0,rv:0});
+  T.mpReal = mpReal.size; T.mpEst = mpEst.size;
   return {rows, T, perdas, S, pedidos};
 }
 
@@ -276,7 +308,7 @@ function desenhar() {
     ['Faturamento', brl(T.fat), 'produtos + frete − reembolsos', '', '', tr_('fat')],
     ['Unidades vendidas', T.un.toLocaleString('pt-BR'), rows.length + ' produto(s)', '', '', tr_('un')],
     ['Frete', brl(T.frete), 'repassado aos Correios', '', '', tr_('frete', 'rel', false)],
-    ['Taxa Mercado Pago', brl(T.tmp), 'cartão 3,98% · Pix 0,99%', '', '', tr_('tmp', 'rel', false)],
+    ['Taxa Mercado Pago', brl(T.tmp), T.mpEst === 0 && T.mpReal > 0 ? 'valor real cobrado pelo Mercado Pago' : (T.mpReal > 0 ? T.mpReal + ' pedido(s) com taxa real · ' + T.mpEst + ' estimado(s)' : 'estimativa: cartão 3,98% · Pix 0,99%') + (MP_STATUS && MP_STATUS !== 'ok' ? ' · ' + MP_STATUS : ''), '', '', tr_('tmp', 'rel', false)],
     ['Taxa Shopify', brl(T.tsh), '2% por venda (plano Basic)', '', '', tr_('tsh', 'rel', false)],
     ['Imposto (Simples)', brl(T.imp), (IMPOSTO * 100).toFixed(2).replace('.', ',').replace(/,00$/, '') + '% sobre os produtos (sem frete) · altere no campo Imposto', '', '', tr_('imp', 'rel', false)],
     ['CMV total', brl(T.cmv), pct(T.cmv / T.fat) + ' do faturamento' + (semCusto ? ` · ${semCusto} produto(s) sem custo` : ''), semCusto ? 'warn' : '', '', tr_('cmv', 'rel', false)],
