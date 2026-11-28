@@ -9,7 +9,9 @@
 <title>DASHBOARD</title>
 <style>
   body{margin:0}
-  #kpis > s-box{box-shadow:0 1px 0 0 rgba(26,26,26,.07);border-radius:12px}
+  .card{display:block;margin-bottom:16px}
+  s-grid > .card{margin-bottom:0}
+  .card, #kpis > s-box{box-shadow:0 1px 0 0 rgba(26,26,26,.07);border-radius:12px}
   .kpi .l{color:#616161;font-size:13px}
   .kpi .v{font-size:24px;line-height:32px;font-weight:650;font-variant-numeric:tabular-nums;margin:4px 0}
   .kpi .s{font-size:12px;line-height:16px;color:#616161}
@@ -33,7 +35,7 @@
 </head>
 <body>
 <s-page heading="DASHBOARD">
-  <s-section>
+  <s-box padding="base" background="base" border="base" borderRadius="large" class="card">
     <s-stack gap="base">
       <s-text id="lead">Carregando…</s-text>
       <s-grid gridTemplateColumns="repeat(auto-fit, minmax(140px, 1fr))" gap="base" alignItems="end">
@@ -47,31 +49,31 @@
         <s-stack gap="small-200"><s-button id="atualizar" variant="primary">Atualizar</s-button><s-text id="upd" color="subdued"></s-text></s-stack>
       </s-grid>
     </s-stack>
-  </s-section>
+  </s-box>
   <div id="erro"></div>
 
   <s-grid id="kpis" gridTemplateColumns="repeat(auto-fill, minmax(200px, 1fr))" gap="base"></s-grid>
 
   <s-grid gridTemplateColumns="repeat(auto-fit, minmax(320px, 1fr))" gap="base">
-    <s-section heading="Para onde vai o faturamento"><div class="dn" id="dn1"></div></s-section>
-    <s-section heading="Vendas, cancelamentos, devoluções e reembolsos"><div class="dn" id="dn2"></div></s-section>
+    <s-box padding="base" background="base" border="base" borderRadius="large" class="card"><s-stack gap="base"><s-heading>Para onde vai o faturamento</s-heading><div class="dn" id="dn1"></div></s-stack></s-box>
+    <s-box padding="base" background="base" border="base" borderRadius="large" class="card"><s-stack gap="base"><s-heading>Vendas, cancelamentos, devoluções e reembolsos</s-heading><div class="dn" id="dn2"></div></s-stack></s-box>
   </s-grid>
 
-  <s-section heading="Vendas por produto" padding="base"><div id="tbprod"></div></s-section>
+  <s-box padding="base" background="base" border="base" borderRadius="large" class="card"><s-stack gap="base"><s-heading>Vendas por produto</s-heading><div id="tbprod"></div></s-stack></s-box>
 
   <s-grid gridTemplateColumns="repeat(auto-fit, minmax(300px, 1fr))" gap="base">
-    <s-section heading="Cancelamentos"><div id="tc"></div></s-section>
-    <s-section heading="Devoluções"><div id="td"></div></s-section>
-    <s-section heading="Reembolsos"><div id="tr"></div></s-section>
+    <s-box padding="base" background="base" border="base" borderRadius="large" class="card"><s-stack gap="base"><s-heading>Cancelamentos</s-heading><div id="tc"></div></s-stack></s-box>
+    <s-box padding="base" background="base" border="base" borderRadius="large" class="card"><s-stack gap="base"><s-heading>Devoluções</s-heading><div id="td"></div></s-stack></s-box>
+    <s-box padding="base" background="base" border="base" borderRadius="large" class="card"><s-stack gap="base"><s-heading>Reembolsos</s-heading><div id="tr"></div></s-stack></s-box>
   </s-grid>
 
-  <s-section>
+  <s-box padding="base" background="base" border="base" borderRadius="large" class="card">
   <details>
     <summary>Como os números são calculados</summary>
     <p>Faturamento = produtos com desconto + frete cobrado do cliente, menos reembolsos. Frete Correios = preço do seu contrato para o peso e o CEP de cada pedido (quando não dá para calcular, usa o frete cobrado). Lucro bruto = faturamento − frete Correios − CMV; margem de contribuição = lucro bruto ÷ faturamento. Lucro líquido = lucro bruto − taxa real do Mercado Pago − taxa da Shopify (2%, plano Basic) − imposto; margem líquida = lucro líquido ÷ faturamento. Imposto: só sobre os produtos, sem o frete; a alíquota fica salva na loja.</p>
     <p>CMV = custo por item × unidades vendidas, tirando as devolvidas. Cancelamento = pedido cancelado. Devolução = item reembolsado que voltou ao estoque. Reembolso = dinheiro devolvido sem o produto voltar. Atualiza sozinho a cada minuto.</p>
   </details>
-  </s-section>
+  </s-box>
 </s-page>
 <script>
 const TAXA_CARTAO = 0.0398, TAXA_PIX = 0.0099, TAXA_SHOPIFY = 0.02;
