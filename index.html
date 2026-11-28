@@ -1,0 +1,258 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="shopify-api-key" content="2c938254915d7ab5ac0d912c6ba8b5cb">
+<script src="https://cdn.shopify.com/shopifycloud/app-bridge.js"></script>
+<title>DASHBOARD</title>
+<style>
+  :root{--bg:#f1f1f1;--card:#fff;--ink:#303030;--mute:#616161;--line:#ebebeb;--ok:#29845a;--bad:#c70a24;--warn:#b28400;--btn:#303030}
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--ink);font:13px/20px -apple-system,BlinkMacSystemFont,"San Francisco","Segoe UI",Roboto,"Helvetica Neue",sans-serif}
+  .page{max-width:1200px;margin:0 auto;padding:20px 16px 40px}
+  .head{display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between;margin-bottom:16px}
+  h1{margin:0;font-size:20px;line-height:24px;font-weight:650}
+  .lead{margin:4px 0 0;color:var(--mute)}
+  .lead b{color:var(--ink)}
+  .ctl{display:flex;gap:8px;align-items:center}
+  select{font:inherit;padding:6px 28px 6px 10px;border:1px solid #8a8a8a;border-radius:8px;background:#fff;appearance:auto}
+  button{font:inherit;font-weight:550;padding:6px 12px;border-radius:8px;border:0;background:var(--btn);color:#fff;cursor:pointer;box-shadow:0 -1px 0 1px rgba(0,0,0,.8) inset,0 0 0 1px #303030 inset,0 .5px 0 1.5px rgba(255,255,255,.25) inset}
+  .upd{color:var(--mute);font-size:12px}
+  .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:12px;margin-bottom:16px}
+  .card{background:var(--card);border-radius:12px;box-shadow:0 1px 0 0 rgba(26,26,26,.07),0 0 0 1px rgba(0,0,0,.04);padding:16px}
+  .card .l{font-weight:550;color:var(--ink);border-bottom:1px dashed #b5b5b5;display:inline-block}
+  .card .v{font-size:20px;line-height:24px;font-weight:650;margin-top:8px;font-variant-numeric:tabular-nums}
+  .card .s{font-size:12px;color:var(--mute);margin-top:2px}
+  .sec{margin:20px 0 8px;font-size:14px;font-weight:650}
+  .pos{color:var(--ok)} .neg{color:var(--bad)} .warn{color:var(--warn)}
+  .box{background:var(--card);border-radius:12px;box-shadow:0 1px 0 0 rgba(26,26,26,.07),0 0 0 1px rgba(0,0,0,.04);overflow:hidden;margin-bottom:16px}
+  .box h2{margin:0;padding:12px 16px;font-size:14px;font-weight:650}
+  .scroll{overflow-x:auto}
+  table{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums}
+  th,td{padding:8px 12px;border-top:1px solid var(--line);text-align:right;white-space:nowrap}
+  th{background:#f7f7f7;color:var(--mute);font-weight:550;font-size:12px}
+  th:first-child,td:first-child{text-align:left;white-space:normal}
+  .prod{display:flex;align-items:center;gap:10px;min-width:220px}
+  .prod img,.prod .ph{width:40px;height:40px;border-radius:8px;object-fit:cover;background:#e3e3e3;flex:none;border:1px solid var(--line)}
+  .prod small{display:block;color:var(--warn)}
+  tfoot td{font-weight:650;background:#fafafa}
+  .empty{padding:16px;color:var(--mute)}
+  .three{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:12px}
+  .three .box{margin:0}
+  details{color:var(--mute);font-size:12px;margin-top:16px}
+  details summary{cursor:pointer}
+  .err{background:#fee8eb;color:#8e0b21;border-radius:12px;padding:12px 16px;margin-bottom:16px}
+</style>
+</head>
+<body>
+<div class="page">
+  <div class="head">
+    <div>
+      <h1>DASHBOARD</h1>
+      <p class="lead" id="lead">Carregando…</p>
+    </div>
+    <div class="ctl">
+      <span class="upd" id="upd"></span>
+      <select id="mes" aria-label="Mês"></select>
+      <button id="atualizar">Atualizar</button>
+    </div>
+  </div>
+  <div id="erro"></div>
+
+  <div class="grid" id="kpis"></div>
+
+  <div class="box">
+    <h2>Vendas por produto</h2>
+    <div class="scroll"><table style="min-width:1180px">
+      <thead><tr><th>Produto</th><th>Unid.</th><th>Faturamento</th><th>Desconto</th><th>Frete</th><th>Taxa Mercado Pago</th><th>Taxa Shopify</th><th>Custo unit.</th><th>CMV</th><th>Lucro bruto</th><th>LB %</th><th>Margem contrib.</th><th>MC %</th></tr></thead>
+      <tbody id="tb"></tbody><tfoot id="tf"></tfoot>
+    </table></div>
+  </div>
+
+  <div class="three">
+    <div class="box"><h2>Cancelamentos</h2><div class="scroll"><table><thead><tr><th>Produto</th><th>Unidades</th><th>Valor</th></tr></thead><tbody id="tc"></tbody></table></div></div>
+    <div class="box"><h2>Devoluções</h2><div class="scroll"><table><thead><tr><th>Produto</th><th>Unidades</th><th>Valor</th></tr></thead><tbody id="td"></tbody></table></div></div>
+    <div class="box"><h2>Reembolsos</h2><div class="scroll"><table><thead><tr><th>Produto</th><th>Unidades</th><th>Valor</th></tr></thead><tbody id="tr"></tbody></table></div></div>
+  </div>
+
+  <details>
+    <summary>Como os números são calculados</summary>
+    <p>Faturamento = produtos com desconto + frete cobrado, menos reembolsos. Lucro bruto = faturamento − frete − CMV. Margem de contribuição = lucro bruto − taxa do Mercado Pago (3,98% cartão, 0,99% Pix) − taxa da Shopify (2%, plano Basic). Imposto não está descontado.</p>
+    <p>CMV = custo por item × unidades vendidas, tirando as devolvidas. Cancelamento = pedido cancelado. Devolução = item reembolsado que voltou ao estoque. Reembolso = dinheiro devolvido sem o produto voltar. Cada caso entra em um só grupo, no mês do pedido. Atualiza sozinho a cada minuto.</p>
+  </details>
+</div>
+
+<script>
+const TAXA_CARTAO = 0.0398, TAXA_PIX = 0.0099, TAXA_SHOPIFY = 0.02;
+const $ = (id) => document.getElementById(id);
+const brl = (v) => v === null || v === undefined ? '—' : Number(v).toLocaleString('pt-BR', {style: 'currency', currency: 'BRL'});
+const pct = (v) => v === null || v === undefined || !isFinite(v) ? '—' : (v * 100).toFixed(1).replace('.', ',') + '%';
+const mesLocal = (iso) => new Date(Date.parse(iso) - 3 * 3600e3).toISOString().slice(0, 7);
+const mesAtual = () => mesLocal(new Date().toISOString());
+const NOMES = ['Jan','Fev','Mar','Abr','Mai','Jun','Jul','Ago','Set','Out','Nov','Dez'];
+
+const Q = `query($after:String){ orders(first:100, after:$after, sortKey:CREATED_AT, reverse:true){ pageInfo{hasNextPage endCursor} nodes{ name createdAt cancelledAt paymentGatewayNames totalPriceSet{shopMoney{amount}} totalShippingPriceSet{shopMoney{amount}} refunds{ refundLineItems(first:50){ nodes{ quantity restockType subtotalSet{shopMoney{amount}} lineItem{ id } } } } lineItems(first:50){ nodes{ id title quantity originalTotalSet{shopMoney{amount}} discountedTotalSet{shopMoney{amount}} image{url(transform:{maxWidth:96,maxHeight:96})} product{ id title featuredMedia{ preview{ image{ url(transform:{maxWidth:96,maxHeight:96}) } } } } variant{ inventoryItem{ unitCost{amount} } } } } } } }`;
+
+async function gql(query, variables) {
+  const r = await fetch('shopify:admin/api/2026-10/graphql.json', {method: 'POST', body: JSON.stringify({query, variables})});
+  const j = await r.json();
+  if (j.errors) throw new Error(JSON.stringify(j.errors).slice(0, 300));
+  return j.data;
+}
+
+let LINHAS = [];
+async function buscar() {
+  const nodes = []; let after = null;
+  for (let n = 0; n < 5; n++) {
+    const d = await gql(Q, {after});
+    nodes.push(...d.orders.nodes);
+    if (!d.orders.pageInfo.hasNextPage) break;
+    after = d.orders.pageInfo.endCursor;
+  }
+  const rows = [];
+  for (const o of nodes) {
+    const gw = (o.paymentGatewayNames || []).join(' ');
+    const itens = o.lineItems.nodes;
+    const soma = itens.reduce((a, i) => a + Number(i.discountedTotalSet.shopMoney.amount), 0);
+    for (const i of itens) {
+      const p = i.product || {};
+      let devUn = 0, devVal = 0, reUn = 0, reVal = 0;
+      for (const rf of (o.refunds || [])) for (const x of (rf.refundLineItems.nodes || [])) {
+        if (!x.lineItem || x.lineItem.id !== i.id) continue;
+        const v = Number(x.subtotalSet.shopMoney.amount);
+        reUn += x.quantity; reVal += v;
+        if (x.restockType === 'RETURN') { devUn += x.quantity; devVal += v; }
+      }
+      const cu = i.variant && i.variant.inventoryItem && i.variant.inventoryItem.unitCost;
+      rows.push({
+        pedido: o.name, mes: mesLocal(o.createdAt), cancelado: !!o.cancelledAt, pix: /pix/i.test(gw),
+        total: Number(o.totalPriceSet.shopMoney.amount), frete: Number(o.totalShippingPriceSet.shopMoney.amount), soma,
+        id: p.id || i.title, nome: p.title || i.title,
+        img: (i.image && i.image.url) || (p.featuredMedia && p.featuredMedia.preview && p.featuredMedia.preview.image && p.featuredMedia.preview.image.url) || '',
+        un: i.quantity, orig: Number(i.originalTotalSet.shopMoney.amount), val: Number(i.discountedTotalSet.shopMoney.amount),
+        cu: cu ? Number(cu.amount) : null, devUn, devVal, reUn, reVal
+      });
+    }
+  }
+  LINHAS = rows;
+}
+
+function cell(tr, t, cls) { const td = document.createElement('td'); td.textContent = t; if (cls) td.className = cls; tr.append(td); }
+function prodCell(tr, nome, img, aviso) {
+  const td = document.createElement('td'); const box = document.createElement('div'); box.className = 'prod';
+  if (/^https:\/\//.test(img || '')) { const im = document.createElement('img'); im.src = img; im.alt = ''; box.append(im); }
+  else { const ph = document.createElement('span'); ph.className = 'ph'; box.append(ph); }
+  const s = document.createElement('span'); s.textContent = nome;
+  if (aviso) { const sm = document.createElement('small'); sm.textContent = aviso; s.append(sm); }
+  box.append(s); td.append(box); tr.append(td);
+}
+const sinal = (v) => v > 0 ? 'pos' : (v < 0 ? 'neg' : '');
+
+function desenhar() {
+  const mes = $('mes').value || mesAtual();
+  const doMes = LINHAS.filter((r) => r.mes === mes);
+  const P = {}, L = {};
+  const pedidos = new Set();
+  for (const r of doMes) {
+    if (r.cancelado) {
+      const q = L[r.id] || (L[r.id] = {nome: r.nome, img: r.img, cu: 0, cv: 0, du: 0, dv: 0, ru: 0, rv: 0});
+      q.cu += r.un; q.cv += r.val; continue;
+    }
+    pedidos.add(r.pedido);
+    if (r.devUn || r.reUn) {
+      const q = L[r.id] || (L[r.id] = {nome: r.nome, img: r.img, cu: 0, cv: 0, du: 0, dv: 0, ru: 0, rv: 0});
+      q.du += r.devUn; q.dv += r.devVal; q.ru += r.reUn - r.devUn; q.rv += r.reVal - r.devVal;
+    }
+    const parte = r.soma > 0 ? r.val / r.soma : 0;
+    const p = P[r.id] || (P[r.id] = {nome: r.nome, img: r.img, un: 0, fat: 0, desc: 0, frete: 0, tmp: 0, tsh: 0, cmv: 0, semCusto: false});
+    const unLiq = r.un - r.devUn;
+    p.un += unLiq;
+    p.fat += r.val + r.frete * parte - r.reVal;
+    p.desc += r.orig - r.val;
+    p.frete += r.frete * parte;
+    p.tmp += r.total * parte * (r.pix ? TAXA_PIX : TAXA_CARTAO);
+    p.tsh += r.total * parte * TAXA_SHOPIFY;
+    if (r.cu === null) p.semCusto = true; else p.cmv += r.cu * unLiq;
+  }
+  const rows = Object.values(P).map((p) => { p.lb = p.fat - p.frete - p.cmv; p.mc = p.lb - p.tmp - p.tsh; return p; }).sort((a, b) => b.fat - a.fat);
+  const T = rows.reduce((t, p) => { for (const k of ['un','fat','desc','frete','tmp','tsh','cmv','lb','mc']) t[k] += p[k]; return t; }, {un:0,fat:0,desc:0,frete:0,tmp:0,tsh:0,cmv:0,lb:0,mc:0});
+  const perdas = Object.values(L);
+  const S = perdas.reduce((t, q) => { for (const k of ['cu','cv','du','dv','ru','rv']) t[k] += q[k]; return t; }, {cu:0,cv:0,du:0,dv:0,ru:0,rv:0});
+  const top = perdas.slice().sort((a, b) => (b.du + b.cu) - (a.du + a.cu))[0];
+  const semCusto = rows.filter((p) => p.semCusto).length;
+
+  $('lead').textContent = `No mês, a loja faturou ${brl(T.fat)} em ${pedidos.size} pedido(s), com margem de contribuição de ${brl(T.mc)} (${pct(T.mc / T.fat)}).`;
+
+  const k = [
+    ['Faturamento', brl(T.fat), 'produtos + frete − reembolsos'],
+    ['Unidades vendidas', T.un.toLocaleString('pt-BR'), rows.length + ' produto(s)'],
+    ['Frete', brl(T.frete), 'repassado aos Correios'],
+    ['Taxa Mercado Pago', brl(T.tmp), 'cartão 3,98% · Pix 0,99%'],
+    ['Taxa Shopify', brl(T.tsh), '2% por venda (plano Basic)'],
+    ['CMV total', brl(T.cmv), pct(T.cmv / T.fat) + ' do faturamento' + (semCusto ? ` · ${semCusto} produto(s) sem custo` : ''), semCusto ? 'warn' : ''],
+    ['Lucro bruto', brl(T.lb), pct(T.lb / T.fat) + ' · antes das taxas', '', sinal(T.lb)],
+    ['Margem de contribuição', brl(T.mc), pct(T.mc / T.fat) + ' · depois de todas as taxas', '', sinal(T.mc)],
+    ['Cancelamentos', brl(S.cv), S.cu + ' unidade(s)'],
+    ['Devoluções', brl(S.dv), S.du + ' unidade(s)'],
+    ['Reembolsos', brl(S.rv), S.ru + ' unidade(s) · sem o produto voltar'],
+    ['Mais devolução/cancelamento', top && (top.du + top.cu) ? top.nome : 'nenhum', '']
+  ];
+  $('kpis').replaceChildren(...k.map(([l, v, s, sc, vc]) => {
+    const c = document.createElement('div'); c.className = 'card';
+    const a = document.createElement('div'); a.className = 'l'; a.textContent = l;
+    const b = document.createElement('div'); b.className = 'v ' + (vc || ''); b.textContent = v;
+    if (l.startsWith('Mais')) { b.style.fontSize = '14px'; b.style.lineHeight = '20px'; }
+    const d = document.createElement('div'); d.className = 's ' + (sc || ''); d.textContent = s;
+    c.append(a, b, d); return c;
+  }));
+
+  if (!rows.length) { const tr = document.createElement('tr'); const td = document.createElement('td'); td.colSpan = 13; td.className = 'empty'; td.textContent = 'Nenhuma venda neste mês.'; tr.append(td); $('tb').replaceChildren(tr); $('tf').replaceChildren(); }
+  else {
+    $('tb').replaceChildren(...rows.map((p) => {
+      const tr = document.createElement('tr');
+      prodCell(tr, p.nome, p.img, p.semCusto ? 'sem custo cadastrado' : '');
+      cell(tr, String(p.un)); cell(tr, brl(p.fat)); cell(tr, brl(p.desc)); cell(tr, brl(p.frete)); cell(tr, brl(p.tmp)); cell(tr, brl(p.tsh));
+      cell(tr, p.semCusto || !p.un ? '—' : brl(p.cmv / p.un)); cell(tr, brl(p.cmv));
+      cell(tr, brl(p.lb), sinal(p.lb)); cell(tr, pct(p.lb / p.fat), sinal(p.lb)); cell(tr, brl(p.mc), sinal(p.mc)); cell(tr, pct(p.mc / p.fat), sinal(p.mc));
+      return tr;
+    }));
+    const tr = document.createElement('tr');
+    cell(tr, 'Total'); cell(tr, String(T.un)); cell(tr, brl(T.fat)); cell(tr, brl(T.desc)); cell(tr, brl(T.frete)); cell(tr, brl(T.tmp)); cell(tr, brl(T.tsh)); cell(tr, '—'); cell(tr, brl(T.cmv)); cell(tr, brl(T.lb)); cell(tr, pct(T.lb / T.fat)); cell(tr, brl(T.mc)); cell(tr, pct(T.mc / T.fat));
+    $('tf').replaceChildren(tr);
+  }
+
+  const lista = (tbId, un, val, msg) => {
+    const itens = perdas.filter((q) => q[un] > 0).sort((a, b) => b[un] - a[un]);
+    if (!itens.length) { const tr = document.createElement('tr'); const td = document.createElement('td'); td.colSpan = 3; td.className = 'empty'; td.textContent = msg; tr.append(td); $(tbId).replaceChildren(tr); return; }
+    $(tbId).replaceChildren(...itens.map((q) => { const tr = document.createElement('tr'); prodCell(tr, q.nome, q.img); cell(tr, String(q[un])); cell(tr, brl(q[val])); return tr; }));
+  };
+  lista('tc', 'cu', 'cv', 'Nenhum cancelamento neste mês.');
+  lista('td', 'du', 'dv', 'Nenhuma devolução neste mês.');
+  lista('tr', 'ru', 'rv', 'Nenhum reembolso neste mês.');
+}
+
+function meses() {
+  const sel = $('mes'); const atual = sel.value || mesAtual();
+  const set = [...new Set([mesAtual(), ...LINHAS.map((r) => r.mes)])].sort().reverse();
+  sel.replaceChildren(...set.map((m) => new Option(NOMES[Number(m.slice(5, 7)) - 1] + '/' + m.slice(0, 4) + (m === mesAtual() ? ' (este mês)' : ''), m)));
+  sel.value = set.includes(atual) ? atual : mesAtual();
+}
+
+async function carregar() {
+  try {
+    await buscar();
+    $('erro').replaceChildren();
+    meses(); desenhar();
+    $('upd').textContent = 'Atualizado às ' + new Date().toLocaleTimeString('pt-BR', {hour: '2-digit', minute: '2-digit'});
+  } catch (e) {
+    const d = document.createElement('div'); d.className = 'err'; d.textContent = 'Não foi possível carregar os pedidos: ' + e.message; $('erro').replaceChildren(d);
+  }
+}
+$('mes').addEventListener('change', desenhar);
+$('atualizar').addEventListener('click', carregar);
+carregar();
+setInterval(() => { if (!document.hidden) carregar(); }, 60000);
+</script>
+</body>
+</html>
