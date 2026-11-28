@@ -121,3 +121,40 @@ function fretesCorreios(lista) {
 function testarCorreios() {
   Logger.log(JSON.stringify(fretesCorreios([{p: 'teste', s: '03220', cep: '15440216', g: 150, c: 16, l: 11, a: 6}])));
 }
+
+// ---------- Tabela de frete do site pelo contrato (rode no editor: Executar → tabelaFrete) ----------
+function tabelaFrete() {
+  const origem = propC('CORREIOS_CEP').replace(/\D/g, '');
+  const tk = tokenCorreios();
+  const ceps = {
+    SP: ['01001000', '11010000', '13010000', '14010000', '15440216', '16010000', '17010000', '19010000', '18010000', '12010000'],
+    RJ: ['20040002', '28010000', '27213000'], MG: ['30130010', '38400000', '39400001', '36010000', '35010000'],
+    ES: ['29010000', '29900000'], PR: ['80010000', '85010000', '87010000'], SC: ['88010000', '89801000'],
+    RS: ['90010000', '97010000', '99010000'], DF: ['70040010'], GO: ['74003010', '75900000'], MT: ['78005000', '78700000'], MS: ['79002000', '79800000'],
+    BA: ['40020000', '45000000', '47800000'], PE: ['50010000', '56300000'], CE: ['60010000', '63000000'], MA: ['65010000', '65900000'],
+    PI: ['64000000', '64600000'], RN: ['59010000', '59600000'], PB: ['58010000', '58700000'], AL: ['57020000', '57300000'], SE: ['49010000', '49500000'],
+    AM: ['69005000', '69460000'], PA: ['66010000', '68000000', '68500000'], AC: ['69900000', '69980000'], RO: ['76801000', '76960000'],
+    RR: ['69301000'], AP: ['68900000'], TO: ['77001000', '77800000']
+  };
+  const faixas = [[1000, 20, 15, 10], [2000, 25, 20, 15], [5000, 35, 30, 25], [11000, 50, 40, 30], [30000, 70, 50, 50]];
+  const servs = {SEDEX: '03220', PAC: '03298'};
+  const pedidos = [], chaves = [];
+  for (const uf in ceps) for (const cep of ceps[uf]) for (const f of faixas) for (const s in servs) {
+    pedidos.push({url: 'https://api.correios.com.br/preco/v1/nacional/' + servs[s] + '?cepOrigem=' + origem + '&cepDestino=' + cep + '&psObjeto=' + f[0] + '&tpObjeto=2&comprimento=' + f[1] + '&largura=' + f[2] + '&altura=' + f[3], headers: {Authorization: 'Bearer ' + tk}, muteHttpExceptions: true});
+    chaves.push([uf, f[0], s]);
+  }
+  const res = {}, erros = [];
+  for (let i = 0; i < pedidos.length; i += 50) {
+    const rs = UrlFetchApp.fetchAll(pedidos.slice(i, i + 50));
+    rs.forEach((r, k) => {
+      const [uf, g, s] = chaves[i + k];
+      if (r.getResponseCode() !== 200) { erros.push(uf + ' ' + g + ' ' + s + ': ' + r.getResponseCode() + ' ' + r.getContentText().slice(0, 80)); return; }
+      const v = Number(String(JSON.parse(r.getContentText()).pcFinal).replace(/\./g, '').replace(',', '.'));
+      const key = uf + '|' + g + '|' + s;
+      res[key] = Math.max(res[key] || 0, v);
+    });
+  }
+  PropertiesService.getScriptProperties().setProperty('tabela_frete', JSON.stringify(res));
+  Logger.log('ERROS: ' + erros.slice(0, 10).join(' ; '));
+  Logger.log(JSON.stringify(res));
+}
