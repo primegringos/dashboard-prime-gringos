@@ -1,0 +1,7 @@
+{
+  "name": "dashboard-prime-gringos",
+  "version": "1.0.0",
+  "private": true,
+  "scripts": { "deploy": "shopify app deploy --force" },
+  "devDependencies": { "@shopify/cli": "^3" }
+}

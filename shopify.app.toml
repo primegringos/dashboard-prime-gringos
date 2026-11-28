@@ -1,0 +1,20 @@
+client_id = "2c938254915d7ab5ac0d912c6ba8b5cb"
+name = "DASHBOARD"
+application_url = "https://primegringos.github.io/dashboard-prime-gringos/"
+embedded = true
+
+[access_scopes]
+scopes = "read_orders,read_products,read_inventory"
+
+[access.admin]
+direct_api_mode = "online"
+embedded_app_direct_api_access = true
+
+[auth]
+redirect_urls = [ "https://primegringos.github.io/dashboard-prime-gringos/" ]
+
+[webhooks]
+api_version = "2026-10"
+
+[build]
+automatically_update_urls_on_dev = false
