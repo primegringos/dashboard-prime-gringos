@@ -133,6 +133,23 @@ async function gql(query, variables) {
   return j.data;
 }
 
+// Alíquota salva na própria loja (vale no computador e no celular)
+let APP_ID = null;
+async function lerImposto() {
+  try {
+    const d = await gql('{ currentAppInstallation{ id metafield(namespace:"pg", key:"imposto"){ value } } }');
+    APP_ID = d.currentAppInstallation.id;
+    const mf = d.currentAppInstallation.metafield;
+    if (mf) { const v = parseFloat(mf.value); if (isFinite(v) && v >= 0 && v < 100) { IMPOSTO = v / 100; try { localStorage.setItem('pg_imposto', String(v)); } catch (e) {} if (document.activeElement !== $('imposto')) $('imposto').value = String(v); } }
+  } catch (e) {}
+}
+async function salvarImposto(v) {
+  try {
+    if (!APP_ID) await lerImposto();
+    await gql('mutation($m:[MetafieldsSetInput!]!){ metafieldsSet(metafields:$m){ userErrors{ message } } }', {m: [{ownerId: APP_ID, namespace: 'pg', key: 'imposto', type: 'number_decimal', value: String(v)}]});
+  } catch (e) {}
+}
+
 let LINHAS = [];
 async function buscar() {
   const nodes = []; let after = null;
@@ -352,6 +369,7 @@ function meses() {
 
 async function carregar() {
   try {
+    await lerImposto();
     await buscar();
     $('erro').replaceChildren();
     meses(); desenhar();
@@ -362,7 +380,7 @@ async function carregar() {
 }
 ['periodo', 'mes', 'ano'].forEach((id) => $(id).addEventListener('change', desenhar));
 $('imposto').value = String(Math.round(IMPOSTO * 10000) / 100);
-$('imposto').addEventListener('change', () => { const v = parseFloat(String($('imposto').value).replace(',', '.')); if (!isFinite(v) || v < 0 || v >= 100) { $('imposto').value = String(Math.round(IMPOSTO * 10000) / 100); return; } IMPOSTO = v / 100; try { localStorage.setItem('pg_imposto', String(v)); } catch (e) {} desenhar(); });
+$('imposto').addEventListener('change', () => { const v = parseFloat(String($('imposto').value).replace(',', '.')); if (!isFinite(v) || v < 0 || v >= 100) { $('imposto').value = String(Math.round(IMPOSTO * 10000) / 100); return; } IMPOSTO = v / 100; try { localStorage.setItem('pg_imposto', String(v)); } catch (e) {} desenhar(); salvarImposto(v); });
 $('atualizar').addEventListener('click', carregar);
 carregar();
 setInterval(() => { if (!document.hidden) carregar(); }, 60000);
