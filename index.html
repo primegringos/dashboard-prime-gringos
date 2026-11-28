@@ -6,7 +6,7 @@
 <meta name="shopify-api-key" content="2c938254915d7ab5ac0d912c6ba8b5cb">
 <script src="https://cdn.shopify.com/shopifycloud/app-bridge.js"></script>
 <title>DASHBOARD</title>
-<link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=Inter:wght@450;550;650&display=swap" rel="stylesheet">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=Inter:wght@450;550;650&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
 <style>
   :root{--bg:#f1f1f1;--card:#fff;--ink:#303030;--mute:#616161;--line:#ebebeb;--ok:#29845a;--bad:#c70a24;--warn:#b28400;--btn:#303030}
   *{box-sizing:border-box}
@@ -243,7 +243,13 @@ let NODES = [], REAIS = new Map(), FRETES = new Map();
 async function extras() {
   const r = await taxasReais(NODES); if (r.size || MP_STATUS) REAIS = r;
   const f = await fretesReais(NODES); if (f.size || FRETE_STATUS) FRETES = f;
-  montar();
+  montar(); salvarCache();
+}
+function salvarCache() {
+  try { localStorage.setItem('pg_cache', JSON.stringify({n: NODES, r: [...REAIS], f: [...FRETES], m: MP_STATUS, fs: FRETE_STATUS})); } catch (e) {}
+}
+function lerCache() {
+  try { const c = JSON.parse(localStorage.getItem('pg_cache') || 'null'); if (!c || !c.n) return false; NODES = c.n; REAIS = new Map(c.r); FRETES = new Map(c.f); MP_STATUS = c.m || ''; FRETE_STATUS = c.fs || ''; montar(); return true; } catch (e) { return false; }
 }
 function montar() {
   const nodes = NODES, reais = REAIS, fretesR = FRETES;
@@ -465,6 +471,7 @@ async function carregar() {
     await buscar();
     $('erro').replaceChildren();
     meses(); desenhar();
+    salvarCache();
     extras().then(desenhar).catch(() => {});
     $('upd').textContent = 'Atualizado às ' + new Date().toLocaleTimeString('pt-BR', {hour: '2-digit', minute: '2-digit'});
   } catch (e) {
@@ -475,6 +482,7 @@ async function carregar() {
 $('imposto').value = String(Math.round(IMPOSTO * 10000) / 100);
 $('imposto').addEventListener('change', () => { const v = parseFloat(String($('imposto').value).replace(',', '.')); if (!isFinite(v) || v < 0 || v >= 100) { $('imposto').value = String(Math.round(IMPOSTO * 10000) / 100); return; } IMPOSTO = v / 100; try { localStorage.setItem('pg_imposto', String(v)); } catch (e) {} desenhar(); salvarImposto(v); });
 $('atualizar').addEventListener('click', carregar);
+if (lerCache()) { meses(); desenhar(); $('upd').textContent = 'Atualizando…'; }
 carregar();
 setInterval(() => { if (!document.hidden) carregar(); }, 60000);
 </script>
