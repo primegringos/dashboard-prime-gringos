@@ -32,6 +32,7 @@
   .prod{display:flex;align-items:center;gap:10px;min-width:200px}
   .prod small{display:block;color:#8a6116}
   .tot{font-weight:650}
+  .envio{color:#000;font-weight:800;letter-spacing:.3px;white-space:nowrap}
   details{color:#616161;font-size:12px}
   details summary{cursor:pointer}
 </style>
@@ -61,6 +62,8 @@
     <s-box padding="base" background="base" border="base" borderRadius="large" class="card"><s-stack gap="base"><s-heading>Para onde vai o faturamento</s-heading><div class="dn" id="dn1"></div></s-stack></s-box>
     <s-box padding="base" background="base" border="base" borderRadius="large" class="card"><s-stack gap="base"><s-heading>Vendas, cancelamentos, devoluções e reembolsos</s-heading><div class="dn" id="dn2"></div></s-stack></s-box>
   </s-grid>
+
+  <s-box padding="base" background="base" border="base" borderRadius="large" class="card"><s-stack gap="base"><s-heading>Pedidos e meio de envio</s-heading><div id="tbped"></div></s-stack></s-box>
 
   <s-box padding="base" background="base" border="base" borderRadius="large" class="card"><s-stack gap="base"><s-heading>Vendas por produto</s-heading><div id="tbprod"></div></s-stack></s-box>
 
@@ -95,7 +98,7 @@ const diasAtras = (n) => diaLocal(new Date(Date.now() - n * 864e5).toISOString()
 const mesAtual = () => mesLocal(new Date().toISOString());
 const NOMES = ['Jan','Fev','Mar','Abr','Mai','Jun','Jul','Ago','Set','Out','Nov','Dez'];
 
-const Q = `query($after:String){ orders(first:100, after:$after, sortKey:CREATED_AT, reverse:true){ pageInfo{hasNextPage endCursor} nodes{ id name createdAt cancelledAt paymentGatewayNames totalPriceSet{shopMoney{amount}} totalShippingPriceSet{shopMoney{amount}} transactions{ kind status createdAt amountSet{shopMoney{amount}} paymentId } refunds{ refundLineItems(first:50){ nodes{ quantity restockType subtotalSet{shopMoney{amount}} lineItem{ id } } } } lineItems(first:50){ nodes{ id title quantity originalTotalSet{shopMoney{amount}} discountedTotalSet{shopMoney{amount}} image{url(transform:{maxWidth:96,maxHeight:96})} product{ id title featuredMedia{ preview{ image{ url(transform:{maxWidth:96,maxHeight:96}) } } } } variant{ inventoryItem{ unitCost{amount} } } } } } } }`;
+const Q = `query($after:String){ orders(first:100, after:$after, sortKey:CREATED_AT, reverse:true){ pageInfo{hasNextPage endCursor} nodes{ id name createdAt cancelledAt displayFulfillmentStatus shippingLines(first:1){ nodes{ title } } shippingAddress{ city provinceCode } paymentGatewayNames totalPriceSet{shopMoney{amount}} totalShippingPriceSet{shopMoney{amount}} transactions{ kind status createdAt amountSet{shopMoney{amount}} paymentId } refunds{ refundLineItems(first:50){ nodes{ quantity restockType subtotalSet{shopMoney{amount}} lineItem{ id } } } } lineItems(first:50){ nodes{ id title quantity originalTotalSet{shopMoney{amount}} discountedTotalSet{shopMoney{amount}} image{url(transform:{maxWidth:96,maxHeight:96})} product{ id title featuredMedia{ preview{ image{ url(transform:{maxWidth:96,maxHeight:96}) } } } } variant{ inventoryItem{ unitCost{amount} } } } } } } }`;
 
 async function gql(query, variables) {
   const r = await fetch('shopify:admin/api/2026-10/graphql.json', {method: 'POST', body: JSON.stringify({query, variables})});
@@ -330,6 +333,16 @@ function prodEl(nome, img, aviso) {
   const t = el('span', {text: nome}); if (aviso) t.append(el('small', {text: aviso}));
   return el('div', {class: 'prod'}, th, t);
 }
+function meioEnvio(t) {
+  const u = String(t || '').toUpperCase();
+  if (!u) return 'SEM FRETE';
+  if (/LOCAL DELIVERY|ENTREGA LOCAL|MOTOBOY/.test(u)) return 'MOTOBOY';
+  if (/SEDEX/.test(u)) return 'SEDEX';
+  if (/PAC/.test(u)) return 'PAC';
+  if (/PICKUP|RETIRADA|RETIRAR/.test(u)) return 'RETIRADA';
+  return u;
+}
+const STATUS_ENVIO = {UNFULFILLED: 'A enviar', FULFILLED: 'Enviado', PARTIALLY_FULFILLED: 'Parcial', IN_PROGRESS: 'Em andamento', ON_HOLD: 'Em espera', SCHEDULED: 'Agendado', RESTOCKED: 'Devolvido'};
 function tabela(cabec, linhas, total, vazio) {
   if (!linhas.length) return el('s-text', {color: 'subdued', text: vazio});
   const hr = el('s-table-header-row', {}, ...cabec.map((h, i) => el('s-table-header', i === 0 ? {listSlot: 'primary'} : {format: 'numeric'}, h)));
@@ -390,6 +403,18 @@ function desenhar() {
       el('span', {class: 'num ' + sinal(p.lb), text: brl(p.lb)}), el('span', {class: 'num ' + sinal(p.lb), text: pct(p.lb / p.fat)}), el('span', {class: 'num ' + sinal(p.ll), text: brl(p.ll)}), el('span', {class: 'num ' + sinal(p.ll), text: pct(p.ll / p.fat)})]),
     rows.length ? ['Total', String(T.un), brl(T.fat), brl(T.desc), brl(T.freteC), brl(T.frete), brl(T.tmp), brl(T.tsh), brl(T.imp), '—', brl(T.cmv), brl(T.lb), pct(T.lb / T.fat), brl(T.ll), pct(T.ll / T.fat)] : null,
     'Nenhuma venda neste período.'));
+
+  const peds = NODES.filter((o) => { const d = diaLocal(o.createdAt); return d >= pr.ini && d <= pr.fim; });
+  $('tbped').replaceChildren(tabela(['Pedido', 'Data', 'Meio de envio', 'Destino', 'Frete cobrado', 'Total', 'Situação'],
+    peds.map((o) => {
+      const t = ((o.shippingLines && o.shippingLines.nodes[0]) || {}).title || '';
+      const a = o.shippingAddress || {};
+      const st = o.cancelledAt ? 'Cancelado' : (STATUS_ENVIO[o.displayFulfillmentStatus] || o.displayFulfillmentStatus || '—');
+      const d = diaLocal(o.createdAt);
+      return [el('span', {class: 'envio', text: o.name}), d.slice(8, 10) + '/' + d.slice(5, 7), el('span', {class: 'envio', text: meioEnvio(t)}),
+        [a.city, a.provinceCode].filter(Boolean).join(' - ') || '—', brl(Number(o.totalShippingPriceSet.shopMoney.amount)), brl(Number(o.totalPriceSet.shopMoney.amount)),
+        el('s-badge', {tone: st === 'Enviado' ? 'success' : (st === 'A enviar' ? 'attention' : (st === 'Cancelado' ? 'critical' : 'neutral'))}, st)];
+    }), null, 'Nenhum pedido neste período.'));
 
   const lista = (id, un, val, msg) => {
     const itens = perdas.filter((q) => q[un] > 0).sort((a, b) => b[un] - a[un]);
